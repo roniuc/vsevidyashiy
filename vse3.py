@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 import aiohttp
 import aiosqlite
+import webapp
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
@@ -20,6 +21,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import WebAppInfo
 from aiogram.types import (
     BufferedInputFile,
     BusinessMessagesDeleted,
@@ -243,8 +245,9 @@ async def get_user_by_business_conn(conn_id: str) -> Optional[Dict[str, Any]]:
 
 # ==================== КЛАВИАТУРЫ ====================
 def main_menu_kb() -> InlineKeyboardMarkup:
+    mini = [[InlineKeyboardButton(text="✨ открыть приложение", web_app=WebAppInfo(url=f"{PUBLIC_URL}/app"))]] if PUBLIC_URL.startswith("https://") else []
     return InlineKeyboardMarkup(
-        inline_keyboard=[
+        inline_keyboard=mini + [
             [InlineKeyboardButton(text="📡 ловец сообщений", callback_data="menu:catcher")],
             [InlineKeyboardButton(text="📁 архивчик", callback_data="menu:archive")],
             [InlineKeyboardButton(text="🤖 автоответчик", callback_data="menu:autoreply")],
@@ -1597,6 +1600,8 @@ async def on_business_message(message: Message) -> None:
         return
 
     owner_id = user["user_id"]
+    if await webapp.try_animation(bot, message, owner_id):
+        return
     rp = message.reply_to_message
     if rp and message.from_user and message.from_user.id == owner_id:
         rp_info = detect_message_content(rp)
@@ -1762,6 +1767,7 @@ async def main() -> None:
     ok = lambda _: web.Response(text="ok")
     app.router.add_get("/", ok)
     app.router.add_get("/health", ok)
+    webapp.setup(app, token=BOT_TOKEN, db_path=DB_PATH, ensure_user=ensure_user, check_maintenance=check_maintenance)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
