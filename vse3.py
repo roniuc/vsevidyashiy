@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 import aiohttp
 import aiosqlite
 import webapp
+import extras
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
@@ -455,7 +456,8 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
     if await check_maintenance(message.from_user.id):
         await message.answer("🛠 Бот временно на техническом обслуживании. Попробуйте позже.")
         return
-    await send_main_menu(message)
+    if not await extras.send_welcome(message, main_menu_kb()):
+        await send_main_menu(message)
 
 
 @router.callback_query(F.data == "menu:main")
@@ -1566,6 +1568,8 @@ async def try_autoreply(owner_id: int, user: Dict[str, Any], message: Message, c
                 break
             except Exception as exc:
                 await log_error(f"AutoReply error: {exc}")
+        else:
+            await extras.ai_autoreply(bot, user, message, conn_id)
 
 
 @router.business_connection()
@@ -1767,7 +1771,7 @@ async def main() -> None:
     ok = lambda _: web.Response(text="ok")
     app.router.add_get("/", ok)
     app.router.add_get("/health", ok)
-    webapp.setup(app, token=BOT_TOKEN, db_path=DB_PATH, ensure_user=ensure_user, check_maintenance=check_maintenance)
+    webapp.setup(app, bot=lambda: bot, admin_id=ADMIN_ID, token=BOT_TOKEN, db_path=DB_PATH, ensure_user=ensure_user, check_maintenance=check_maintenance)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()

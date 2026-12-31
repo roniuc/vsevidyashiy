@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 import aiohttp, aiosqlite
+import extras
 from aiohttp import web
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb
@@ -79,6 +80,9 @@ async def try_animation(bot, message, owner_id) -> bool:
         return False
     cmd = (message.text or "").strip().lower()
     chat = (message.business_connection_id, message.chat.id)
+    hidden, shared = await extras.catalog()
+    if cmd in hidden:
+        return False
     if cmd in TEXT and chat not in _busy:
         _busy.add(chat)
         task = asyncio.create_task(_play(bot, message, TEXT[cmd]))
@@ -94,6 +98,9 @@ async def try_animation(bot, message, owner_id) -> bool:
             found = await cur.fetchone()
         if found:
             scene, caption = f"c_{found[0]}", "<i>это для тебя</i> ✨"
+    for key, d in shared.items():
+        if d["cmd"] == cmd and key not in hidden:
+            scene, caption = f"c_{key}", "<i>для тебя</i> ✨"
     if scene:
         me = await bot.me()
         kb = Kb(inline_keyboard=[[Btn(text="открыть", url=f"https://t.me/{me.username}?startapp={scene}")]])
@@ -121,10 +128,11 @@ def check_init_data(raw: str, token: str):
         return None
 
 
-def setup(app, *, token, db_path, ensure_user, check_maintenance):
+def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id):
     global _db
-    _db = db_path
+    _db = extras.db_path = db_path
     with sqlite3.connect(db_path) as con:
+        con.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
         con.execute("CREATE TABLE IF NOT EXISTS custom (id TEXT PRIMARY KEY, owner_id INTEGER, data TEXT)")
     con.close()
 
@@ -147,9 +155,15 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance):
 
     async def me(req):
         u = await auth(req)
-        return web.json_response({"name": u["full_name"], "business": bool(u["business_connection_id"]),
+        hidden, shared = await extras.catalog()
+        scenes = {k: v[0] for k, v in SCENES.items() if k not in hidden}
+        names = {}
+        for key, d in shared.items():
+            if key not in hidden:
+                scenes[d["cmd"]], names[f"c_{key}"] = f"c_{key}", d["name"]
+        return web.json_response({"admin": u["user_id"] == admin_id, "names": names, "name": u["full_name"], "business": bool(u["business_connection_id"]),
                                   "settings": {k: u[k] for k in TOGGLES},
-                                  "commands": list(TEXT), "scenes": {k: v[0] for k, v in SCENES.items()}})
+                                  "commands": [c for c in TEXT if c not in hidden], "scenes": scenes})
 
     async def toggle(req):
         u = await auth(req)
@@ -186,7 +200,7 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance):
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as s:
                 async with s.post("https://openrouter.ai/api/v1/chat/completions",
                                   headers={"Authorization": f"Bearer {AI_KEY}"},
-                                  json={"model": AI_MODEL, "messages": [system, *history],
+                                  json={"model": AI_MODEL, "messages": [system, {"role": "system", "content": await extras.chat_context(u["user_id"], history[-1]["content"] if history else "")}, *history],
                                         "max_tokens": 1500, "stream": True}) as r:
                     r.raise_for_status()
                     async for line in r.content:
@@ -241,9 +255,13 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance):
         return web.json_response(json.loads(rows[0]["data"]))
 
     async def page(_):
-        return web.FileResponse(Path(__file__).with_name("webapp.html"), headers={"Cache-Control": "no-cache"})
+        res = web.Response(body=Path(__file__).with_name("webapp.html").read_bytes(), content_type="text/html",
+                           headers={"Cache-Control": "no-cache"})
+        res.enable_compression()
+        return res
 
     app.router.add_get("/app", page)
+    extras.setup(app, auth, bot, admin_id, [*SCENES, *TEXT])
     app.router.add_get("/api/custom", custom_list)
     app.router.add_post("/api/custom", custom_save)
     app.router.add_post("/api/custom/del", custom_del)
