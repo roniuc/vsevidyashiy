@@ -1,0 +1,142 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--c:#151517;--m:#8b8b93}*{box-sizing:border-box;margin:0}body{background:#000;color:#fff;font:15px/1.4 system-ui,sans-serif;padding:16px 16px 100px}
+button,input{font:inherit;border:0;outline-offset:2px}button{background:#fff;color:#000;border-radius:99px;padding:8px 16px;font-weight:600;cursor:pointer}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--c);padding:14px;border-radius:16px;margin-bottom:8px}
+small{display:block;color:var(--m)}h2{margin:4px 0 14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0a0a0b;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--m);font-size:12px}nav button.on{color:#fff;background:var(--c)}nav b{display:block;font-size:20px}
+.msg{background:var(--c);border-radius:16px;padding:10px 14px;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;width:fit-content;max-width:90%}.me{margin-left:auto;background:#3a2a66}
+form{position:fixed;left:12px;right:12px;bottom:84px;display:flex;gap:8px}input{flex:1;min-width:0;background:#222226;color:#fff;border-radius:99px;padding:10px 16px}
+#stage{position:fixed;inset:0;background:#000;display:none;z-index:9;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}
+#cap{position:absolute;left:24px;right:24px;bottom:150px;text-align:center;font:italic 26px/1.3 Georgia,serif;text-shadow:0 2px 16px #000;pointer-events:none}
+#x{position:absolute;top:calc(12px + var(--tg-content-safe-area-inset-top,0px));right:12px}
+#code{position:absolute;left:12px;right:12px;bottom:20px;height:108px;overflow:hidden;background:#111216;border-radius:14px;padding:10px;font:11px/1.6 monospace;color:#9aa;white-space:pre}
+</style>
+<main id="v"></main><nav></nav>
+<div id="stage"><canvas id="c2"></canvas><canvas id="c3"></canvas><p id="cap"></p><div id="code"></div><button id="x">Закрыть</button></div>
+<script>
+const tg=window.Telegram?.WebApp||{ready(){},expand(){},initData:'',initDataUnsafe:{}};tg.ready();tg.expand();try{tg.setHeaderColor('#000000');tg.setBackgroundColor('#000000')}catch(e){}
+const $=s=>document.querySelector(s),v=$('#v');
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+async function api(path,body){if(!tg.initData)throw Error('Это предпросмотр. ИИ, чаты и профиль работают только в Telegram с запущенным ботом. Анимации можно посмотреть во вкладке «Команды».');const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Init-Data':tg.initData,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return r.json()}
+function row(title,sub,label,fn){const d=el('div',null,'row'),a=el('div',title);if(sub)a.append(el('small',sub));d.append(a);if(label){const b=el('button',label);b.onclick=fn;d.append(b)}v.append(d)}
+const NAMES={catcher_enabled:'Ловец сообщений',archive_enabled:'Архив',autoreply_enabled:'Автоответчик',onetime_enabled:'Одноразовые медиа',notify_edits:'Уведомлять об изменениях',notify_deletes:'Уведомлять об удалениях',keep_media:'Сохранять медиа'};
+const DESC={bloom:'цветок из слов «для тебя»',heart:'объёмное сердце',galaxy:'объёмная галактика',words:'северное сияние и признание',ocean:'лунная дорожка на воде',lanterns:'небесные фонарики',tree:'зимняя ночь с ёлкой',rain:'дождь на стекле'};
+let hist=[],tab='ai';
+const TABS={ai:['✨','ИИ'],cmd:['⌨️','Команды'],chats:['💬','Чаты'],me:['👤','Профиль']};
+async function show(t){tab=t;v.textContent='';[...$('nav').children].forEach(b=>b.className=b.dataset.t==t?'on':'');v.append(el('h2',TABS[t][1]));
+try{
+ if(t=='ai'){if(!hist.length)v.append(el('small','Спросите что угодно или попросите придумать ответ другу.'));hist.forEach(bubble);
+  const f=el('form'),i=el('input');i.placeholder='Сообщение';i.maxLength=4000;f.append(i,el('button','Отправить'));v.append(f);
+  f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q||f.busy)return;f.busy=1;i.value='';const m={role:'user',content:q};hist.push(m);bubble(m);const w=el('div','думаю…','msg');v.append(w);
+   try{const r=await api('ai',{messages:hist});hist.push({role:'assistant',content:r.text});w.textContent=r.text}catch(x){hist.pop();w.textContent=x.message;i.value=q}f.busy=0;scrollTo(0,1e9)}}
+ if(t=='cmd'){const d=tg.initData?await api('me'):{commands:[],scenes:{'.цветок':'bloom','.лавю':'heart','.вселенная':'galaxy','.признание':'words','.океан':'ocean','.фонарики':'lanterns','.сновымгодом':'tree','.ливень':'rain'}};if(tab!=t)return;for(const[c,s]of Object.entries(d.scenes))row(c,DESC[s],'Посмотреть',()=>play(s));
+  d.commands.forEach(c=>row(c,'анимация в чате','Копировать',e=>{navigator.clipboard.writeText(c);e.target.textContent='Скопировано'}))}
+ if(t=='chats'){const d=await api('chats');if(tab!=t)return;if(!d.length)v.append(el('small','Пока пусто. Подключите бота в Telegram для бизнеса.'));
+  d.forEach(c=>row(c.chat_title||'Личка',`${c.total} сообщений, удалено ${c.deleted}`,'Открыть',async()=>{const m=await api('chats?id='+c.chat_id);v.textContent='';const b=el('button','Назад');b.onclick=()=>show('chats');v.append(b,el('h2',c.chat_title));
+   m.forEach(x=>{const n=el('div',x.text||'['+x.msg_type+']','msg');n.prepend(el('small',[x.sender_name,x.created_at.slice(5,16),x.is_deleted?'🗑 удалено':'',x.edited_at?'✏️ изменено':''].join(' ')));v.append(n)})}))}
+ if(t=='me'){const d=await api('me');if(tab!=t)return;row(d.name,d.business?'Telegram Business подключён':'Telegram Business не подключён');
+  for(const[k,on]of Object.entries(d.settings))row(NAMES[k],null,on?'Вкл':'Выкл',async()=>{await api('toggle',{key:k});show('me')})}
+}catch(x){v.append(el('small',x.message))}}
+function bubble(m){v.append(el('div',m.content,'msg'+(m.role=='user'?' me':'')))}
+for(const[k,[i,n]]of Object.entries(TABS)){const b=el('button',n);b.dataset.t=k;b.prepend(el('b',i));b.onclick=()=>show(k);$('nav').append(b)}
+
+/* сцены */
+const c2=$('#c2'),g=c2.getContext('2d'),c3=$('#c3'),gl=c3.getContext('webgl');
+let W,H,raf,t0,scene,M=[0,0],U;
+const HEAD=`precision highp float;uniform vec2 r,m;uniform float t;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v;}
+float stars(vec2 p){vec2 q=p*90.,i=floor(q);float s=h(i);return step(.98,s)*smoothstep(.45,0.,length(fract(q)-.5))*(.6+.4*sin(t*2.+s*90.));}
+`;
+const FS={
+heart:`float F(vec3 p){float a=t*.6+m.x*3.;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;p/=1.+.07*pow(max(0.,sin(t*4.)),8.);
+ float k=p.x*p.x+2.25*p.z*p.z+p.y*p.y-1.;return k-p.y*pow(p.x*p.x+.1125*p.z*p.z+1e-5,.3333);}
+void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;
+ vec3 c=vec3(.03,0.,.04)+vec3(.45,.03,.18)*fbm(u*2.5+vec2(0,-t*.08))*exp(-2.*length(u))+vec3(.5,.05,.15)*exp(-7.*dot(u,u))*(.7+.3*sin(t*4.));
+ vec3 o=vec3(0,0,5),d=normalize(vec3(u-vec2(0,.05),-1.8));float s=3.4,prev=s;bool hit=false;
+ for(int i=0;i<130;i++){if(F(o+d*s)<0.){hit=true;break;}prev=s;s+=.025;}
+ if(hit){for(int i=0;i<6;i++){float md=(s+prev)*.5;if(F(o+d*md)<0.)s=md;else prev=md;}
+  vec3 p=o+d*s;vec2 e=vec2(.004,0);vec3 N=normalize(vec3(F(p+e.xyy)-F(p-e.xyy),F(p+e.yxy)-F(p-e.yxy),F(p+e.yyx)-F(p-e.yyx)));
+  vec3 L=normalize(vec3(-.6,.7,.6));float df=max(dot(N,L),0.),rim=pow(1.-max(dot(N,-d),0.),3.);
+  c=vec3(.18,0.,.04)+vec3(.85,.03,.2)*df+vec3(1,.35,.6)*rim+vec3(1)*pow(max(dot(reflect(d,N),L),0.),40.);}
+ c+=stars(u+vec2(0,t*.01))*.5;gl_FragColor=vec4(c,1);}`,
+galaxy:`void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;vec3 c=vec3(.008,.01,.03)+stars(u+m*.1)+.6*stars(u*1.7+5.);
+ float tilt=.95+m.y;vec3 o=vec3(0,sin(tilt),cos(tilt))*2.6,f=-normalize(o),rt=vec3(1,0,0),up=cross(rt,f);vec3 d=normalize(f*1.7+rt*u.x*1.7+up*u.y*1.7);
+ for(int i=0;i<24;i++){float y=(float(i)-11.5)*.012;vec3 p=o+d*((y-o.y)/d.y);float l=length(p.xz),a=atan(p.z,p.x);
+  float arm=pow(.5+.5*cos(a*2.-log(l+.05)*6.+t*.5),3.),q=a-t*.12/(l+.3);
+  float den=exp(-l*2.2)*(.15+arm)*smoothstep(.3,.8,fbm(vec2(cos(q),sin(q))*l*7.+y*9.))*exp(-y*y*220.);
+  c+=mix(vec3(1,.75,.5),vec3(.3,.4,1),smoothstep(.1,.8,l))*den*.85;c+=vec3(1,.85,.7)*exp(-l*l*40.-y*y*200.)*.05;}
+ gl_FragColor=vec4(1.-exp(-c*1.5),1);}`,
+words:`vec3 sky(vec2 u){vec3 c=mix(vec3(.02,.09,.13),vec3(.005,.008,.03),clamp(u.y,0.,1.))+stars(u);
+ for(int i=0;i<28;i++){float k=float(i)/28.,z=(.5+k*.7)/(u.y+.45);vec2 p=vec2((u.x+m.x*.3)*z,z);
+  float v=1.-abs(2.*fbm(p*vec2(1.3,.7)+vec2(t*.04,fbm(p+t*.03)))-1.);
+  c+=mix(vec3(.1,1,.55),vec3(.55,.2,1),k)*pow(v,9.)*.11*(1.-k*.6)*smoothstep(-.05,.3,u.y);}return c;}
+void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;float hz=-.35,y=u.y-hz;vec3 c;
+ if(y>0.){c=sky(vec2(u.x,y));if(y<.05+.14*fbm(vec2(u.x*4.,2.)))c=vec3(.004,.012,.022);}
+ else{c=sky(vec2(u.x+(n(vec2(u.x*20.,y*140.-t*2.))-.5)*.04,-y))*.45;}gl_FragColor=vec4(c,1);}`,
+ocean:`void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;u.x+=m.x*.2;vec2 mo=vec2(0,.38);vec3 c;
+ if(u.y>0.){c=mix(vec3(.16,.17,.3),vec3(.01,.02,.07),clamp(u.y*1.3,0.,1.))+stars(u)*.8;float d=length(u-mo);
+  c+=vec3(1,.9,.75)*(smoothstep(.085,.08,d)*(.75+.25*fbm(u*30.))+.25*exp(-d*7.));
+  float cl=smoothstep(.45,.85,fbm(vec2(u.x*2.+t*.02,u.y*7.)));c=mix(c,vec3(.09,.1,.19)+vec3(.5,.4,.35)*exp(-d*5.),cl*.8);}
+ else{float z=.12/(-u.y+.004);vec2 p=vec2(u.x*z*6.,z*6.+t*.5);float w=fbm(p*1.5+vec2(t*.2,0))-.5,w2=n(p*5.-t*.7)-.5;
+  c=mix(vec3(.1,.12,.22),vec3(.005,.02,.045),clamp(-u.y*1.5,0.,1.))+vec3(.05,.09,.14)*w;
+  float path=exp(-pow((u.x+w*.18+w2*.08)/(.04-u.y*.2),2.));c+=vec3(1,.85,.65)*path*smoothstep(.0,.3,w+w2+.12)*1.3+vec3(.3,.25,.22)*path*.25;}
+ gl_FragColor=vec4(c,1);}`,
+lanterns:`void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;vec3 c=mix(vec3(.2,.08,.18),vec3(.01,.015,.06),clamp(u.y*.6+.5,0.,1.))+stars(u)*.7;
+ for(int i=0;i<34;i++){float k=float(i)/34.,a=h(vec2(float(i),1.)),b=h(vec2(float(i),7.)),s=.008+k*k*k*.085;
+  vec2 p=vec2(a-.5+sin(t*.4+b*6.)*.03+m.x*k*.3,mod(b*2.6+t*(.015+k*.05),2.8)-1.4);vec2 q=(u-p)/s;q.x*=1.+q.y*.18;
+  float body=smoothstep(.12,-.12,length(max(abs(q)-vec2(.45,.75),0.))-.3);
+  vec3 col=mix(vec3(1,.3,.05),vec3(1,.85,.45),smoothstep(.8,-1.,q.y))*(.9+.1*sin(t*7.+a*20.))*(.45+.55*k);
+  c=mix(c,col,body);c+=vec3(1,.45,.12)*exp(-length(u-p)/s*1.3)*.22;}
+ gl_FragColor=vec4(c,1);}`,
+tree:`void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x;vec3 c=mix(vec3(.09,.16,.28),vec3(.01,.02,.07),clamp(u.y+.3,0.,1.))+stars(u)*.7;
+ c+=vec3(.7,.8,1)*(smoothstep(.06,.055,length(u-vec2(.3,.75)))+.2*exp(-8.*length(u-vec2(.3,.75))));
+ for(int i=0;i<3;i++){float k=float(i),x=u.x*(14.-k*3.)+k*7.+m.x*k,top=-.18-k*.14+(1.-abs(fract(x)-.5)*2.)*(.1+.1*h(vec2(floor(x),k)));
+  if(u.y<top)c=mix(vec3(.07,.12,.2),vec3(.008,.02,.04),k/2.);}
+ if(u.y<-.58+.03*sin(u.x*7.))c=vec3(.35,.45,.65)*(.75+u.y*.3)+vec3(.5,.3,.1)*exp(-9.*length(u-vec2(0,-.66)));
+ float v=(.5-u.y)/1.1,wd=v*.34*(.7+.3*fract(v*6.));
+ if(v>0.&&v<1.&&abs(u.x)<wd+.012*n(u*90.))c=vec3(.01,.08,.06)*(1.2-abs(u.x)/(wd+.01))+.02;
+ for(int i=0;i<70;i++){float k=(float(i)+.5)/70.,a=k*55.+t*.35,z=sin(a);vec2 p=vec2(cos(a)*k*.31,.49-k*1.04+z*k*.05);
+  vec3 col=.6+.4*cos(6.283*(h(vec2(float(i),3.))+vec3(0,.33,.67)));c+=col*exp(-length(u-p)*(130.-z*30.))*(.55+.45*z)*(.8+.2*sin(t*3.+k*90.));}
+ c+=vec3(1,.8,.35)*.012/(length(u-vec2(0,.52))+.008)*.6;
+ for(int i=0;i<4;i++){float k=float(i);vec2 q=u*(26.-k*5.)+vec2(sin(t*.5+k)+m.x*k,t*(.8+k*.35));vec2 id=floor(q),f=fract(q)-.5-(vec2(h(id),h(id+9.))-.5)*.6;
+  c+=smoothstep(.06+k*.035,0.,length(f))*step(.6,h(id+k))*.55;}
+ gl_FragColor=vec4(c,1);}`,
+rain:`vec3 city(vec2 u,float blur){vec3 c=mix(vec3(.05,.07,.12),vec3(.01,.015,.04),clamp(u.y+.5,0.,1.));
+ for(int i=0;i<36;i++){float k=float(i),s=.02+.05*h(vec2(k,3.));vec2 p=vec2(h(vec2(k,1.))-.5,h(vec2(k,2.))*1.3-.9);
+  vec3 col=.55+.45*cos(6.283*(h(vec2(k,4.))*.5+vec3(0,.15,.35)));c+=col*smoothstep(s,s*blur,length(u-p))*.7*(.8+.2*sin(t+k));}return c;}
+void main(){vec2 u=(gl_FragCoord.xy-.5*r)/r.x,off=vec2(0);float wet=0.;
+ for(int i=0;i<3;i++){float k=float(i),s=7.+k*6.;vec2 q=u*s+k*3.7;q.y+=t*(i==0?.9:.15*k);vec2 id=floor(q),f=fract(q)-.5-vec2((h(id)-.5)*.5,sin(t+h(id)*6.)*.1);
+  float d=smoothstep(.2,.14,length(f*vec2(1,.8)))*step(.55,h(id+7.));off-=f*d*.5/s*3.;wet=max(wet,d);}
+ vec3 c=city(u+off+m*.05,mix(.55,.95,wet));c+=wet*.06;gl_FragColor=vec4(c,1);}`
+};
+const TEXTS={bloom:['для тебя'],heart:['ты в моём сердце'],galaxy:['ты моя вселенная'],words:['ты особенный человек','рядом с тобой тепло','я тебя люблю ❤️'],ocean:['просто побудь здесь','со мной'],lanterns:['загадай желание'],tree:['С Новым годом!','пусть всё сбудется'],rain:['за окном дождь,','а я думаю о тебе']};
+function bloom(t){const T=t%14,open=ease((T-.2)/4),fade=ease((T-12)/1.8),z=new Map,s=Math.min(W*.45,H*.28),cell=5;
+ g.fillStyle='#000';g.fillRect(0,0,W,H);const q0=g.createRadialGradient(W/2,H*.4,0,W/2,H*.4,s*1.7);q0.addColorStop(0,`rgba(150,0,70,${.45*open})`);q0.addColorStop(1,'transparent');g.fillStyle=q0;g.fillRect(0,0,W,H);
+ [[5,1],[6,.8],[5,.58],[4,.36]].forEach(([k,len],l)=>{for(let i=0;i<k;i++)for(let a=0;a<=1;a+=.035)for(let b=-1;b<=1;b+=.07){
+  const f=TAU*i/k+l*.7+t*.3+M[0]*3,r=a*len*open,w=b*len*.6*sin(Math.PI*Math.min(a*.85+.08,1))*open,x=cos(f)*r-sin(f)*w,q=sin(f)*r+cos(f)*w,h=(a*a*(.25+l*.22)+b*b*.08)*len*open,d=q*.55+h,key=Math.round(x*s/cell)+','+Math.round((q*.82-h*.55)*s/cell);
+  if(!z.has(key)||z.get(key)[0]<d)z.set(key,[d,a,b,l])}});
+ g.font='bold 7px monospace';g.textAlign='center';g.globalAlpha=1-fade;for(const[key,[d,a,b,l]]of z){const[i,j]=key.split(',').map(Number),lum=20+a*32+(Math.abs(b)>.8||a>.9?32:0)-l*3+d*8;
+  g.fillStyle=`hsl(330 ${lum>68?40:95}% ${lum}%)`;g.fillText('для тебя '[((i+j*3)%9+9)%9],W/2+i*cell,H*.4+j*cell)}g.globalAlpha=1}
+const TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function build(name){const p=gl.createProgram();for(const[type,src]of[[gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'],[gl.FRAGMENT_SHADER,HEAD+FS[name]]]){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(name,gl.getShaderInfoLog(s));gl.attachShader(p,s)}
+ gl.linkProgram(p);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);U=k=>gl.getUniformLocation(p,k)}
+function loop(now){const t=Math.max(0,(now-t0)/1000);
+ if(scene=='bloom')bloom(t);else{gl.uniform1f(U('t'),t);gl.uniform2f(U('m'),...M);gl.uniform2f(U('r'),c3.width,c3.height);gl.drawArrays(gl.TRIANGLES,0,3)}
+ const list=TEXTS[scene],p=$('#cap'),i=Math.floor(t/4.5)%list.length,f=(t%4.5)/4.5;p.textContent=list[i];p.style.opacity=list.length>1?ease(f*5)*ease((1-f)*5):ease((t-1.5)/2);
+ $('#code').textContent=scene=='bloom'?'● ● ●  bloom.py\ndef render(screen, t):\n    bloom = ease((t - 0.3) / 4.5)\n    for layer in LAYERS:\n        screen.put(x, y, WORD, pink)':'';
+ raf=requestAnimationFrame(loop)}
+function play(s){if(!TEXTS[s])return;scene=s;const flat=s=='bloom';$('#stage').style.display='block';$('#code').style.display=flat?'block':'none';c2.style.display=flat?'block':'none';c3.style.display=flat?'none':'block';
+ W=innerWidth;H=innerHeight;M=[0,0];if(flat){const d=Math.min(devicePixelRatio,1.5);c2.width=W*d;c2.height=H*d;g.setTransform(d,0,0,d,0,0)}
+ else{c3.width=W*.75;c3.height=H*.75;gl.viewport(0,0,c3.width,c3.height);build(s)}
+ cancelAnimationFrame(raf);t0=performance.now();raf=requestAnimationFrame(loop)}
+$('#stage').onpointermove=e=>{M=[(e.clientX/W-.5)*.6,(e.clientY/H-.5)*.4]};
+$('#x').onclick=()=>{cancelAnimationFrame(raf);$('#stage').style.display='none'};
+show('ai');
+const start=tg.initDataUnsafe.start_param||new URLSearchParams(location.search).get('scene');if(start)play(start);
+</script></html>
