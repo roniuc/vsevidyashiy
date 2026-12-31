@@ -459,6 +459,8 @@ async def pre_checkout(query) -> None:
 
 @router.message(F.successful_payment)
 async def paid(message: Message) -> None:
+    key = f"stars:{message.from_user.id}"
+    await extras.put(key, (await extras.opt(key) or 0) + message.successful_payment.total_amount)
     await message.answer("🪙 Монетка долетела, спасибо!")
 
 

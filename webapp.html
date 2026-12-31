@@ -58,6 +58,12 @@ nav{background:#161318f5;backdrop-filter:none}nav .on{background:#d9bc841c}.me{b
 .pal{position:fixed;right:12px;bottom:165px;z-index:5;display:flex;flex-direction:row-reverse;align-items:center;gap:6px;pointer-events:none}.pal i{width:52px;height:52px;pointer-events:auto;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 12px #ff9d5c88)}.pal i svg{width:100%;height:100%}
 .pal span{max-width:200px;padding:8px 12px;border-radius:16px 16px 4px 16px;background:#f5efe4;color:#2a1a0c;font-size:13px;opacity:0;transform:translateX(8px);transition:.3s}.pal span.on{opacity:1;transform:none}@keyframes float{50%{translate:0 -7px}}body.typingmode .pal{display:none}
 @media(prefers-reduced-motion:reduce){.big,.pal i{animation:none}}.pal i{width:112px;height:112px;filter:none}.pal iframe{width:100%;height:100%;border:0;background:transparent;pointer-events:none;color-scheme:normal}.pal{right:2px;bottom:150px}.pal span{margin-right:-10px}
+.row>i{color:#fff;background:linear-gradient(140deg,#5b8cff,#3654c9)}.row:nth-child(2)>i{background:linear-gradient(140deg,#ffab4a,#d96a1c)}.row:nth-child(3)>i{background:linear-gradient(140deg,#ff6a7f,#c22f55)}.row:nth-child(4)>i{background:linear-gradient(140deg,#44d09a,#168a68)}.row:nth-child(5)>i{background:linear-gradient(140deg,#b07cff,#6d3fd1)}
+body[data-tab=home] button.row::after,body[data-tab=set] button.row::after{content:"›";color:var(--m);font-size:24px;margin-left:auto}button.row:active{background:#d9bc8414;transform:none}
+.prof{padding:18px;border-radius:28px;background:linear-gradient(160deg,#2b2318,#131115 70%);border:1px solid var(--line);margin-bottom:14px}.rank{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;border:1px solid var(--a);color:var(--a);font-size:12px}
+.veil{position:fixed;inset:0;background:#000a;z-index:8;display:flex;align-items:flex-end}.sheet{width:100%;padding:22px 18px 30px;border-radius:28px 28px 0 0;background:var(--p);animation:up .35s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(100%)}}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.chips button{padding:11px;border-radius:14px;background:var(--p2);border:1px solid var(--line)}.fly{position:fixed;left:50%;bottom:30%;z-index:10;pointer-events:none;font-size:22px}
+.pal{transition:translate 2.4s cubic-bezier(.4,0,.2,1)}.pal.drag{transition:none}.pal i{touch-action:none;cursor:grab}.pal span{position:absolute;bottom:100%;right:8px;margin:0!important;width:max-content}.pal.L span{right:auto;left:8px;border-radius:16px 16px 16px 4px}
 </style>
 <div id="stage"><canvas id="c2"></canvas><canvas id="c3"></canvas><iframe id="frame" sandbox="allow-scripts" title="Своя анимация"></iframe><p id="cap"></p><div id="code"></div><button id="x" aria-label="Закрыть">✕</button></div>
 <script>
@@ -292,7 +298,7 @@ show=async t=>{say(...(LINES[t]||LINES.home));if(t!='home'&&t!='set'){await old(
 const pal=el('button',null,'pal'),talk=el('span'),face=el('i');pal.append(face,talk);document.body.append(pal);
 const EYES={happy:['M14 26q4-6 8 0','M34 26q4-6 8 0'],calm:['M18 23v5','M38 23v5'],wow:['M18 25a3 3 0 1 0 .1 0','M38 25a3 3 0 1 0 .1 0'],love:['M14 23l4 5 4-5','M34 23l4 5 4-5'],sleep:['M14 26h8','M34 26h8']};
 let tm;function say(text,mood='happy'){const[a,b]=EYES[mood];face.innerHTML=`<svg viewBox="0 0 56 56"><defs><radialGradient id="sp" cx=".35" cy=".3"><stop stop-color="#fff7d6"/><stop offset="1" stop-color="#ff9d5c"/></radialGradient></defs><path d="M28 2q2 8 8 9 17 7 17 24 0 19-25 19T3 35Q3 15 22 11q6-2 6-9z" fill="url(#sp)"/><g stroke="#4a1f12" stroke-width="3" fill="none" stroke-linecap="round"><path d="${a}"/><path d="${b}"/><path d="${mood=='wow'?'M28 37a3 4 0 1 0 .1 0':'M22 37q6 6 12 0'}"/></g></svg>`;talk.textContent=text;talk.className='on';clearTimeout(tm);tm=setTimeout(()=>talk.className='',3500)}
-const LINES={home:['Привет! Я Искорка'],ai:['Спрашивай, я рядом','calm'],cmd:['Обожаю это место!','love'],set:['Настроим под тебя','calm']},IDLE=[['Загадай желание ✨','love'],['Я немного вздремну…','sleep'],['Ого, ты меня заметил!','wow'],['Соберём кому-то подарок?','happy']];let n=0;
+const LINES={home:['Привет. Я Апекс, и я всё вижу.'],ai:['Спрашивай, я рядом','calm'],cmd:['Обожаю это место!','love'],set:['Настроим под тебя','calm']},IDLE=[['Загадай желание ✨','love'],['Я немного вздремну…','sleep'],['Ого, ты меня заметил!','wow'],['Соберём кому-то подарок?','happy']];let n=0;
 pal.onclick=()=>{buzz();say(...IDLE[n++%IDLE.length])};
 $('#eye')?.remove();for(const k of['chats','me'])$('nav').querySelector(`[data-t="${k}"]`)?.remove();$('nav').textContent='';for(const k of['home','ai','cmd','set']){const b=icon(k,'','button');b.dataset.t=k;b.append(TABS[k]);b.onclick=()=>{buzz();scrollTo(0,0);show(k)};$('nav').append(b)}
 show('home');
@@ -304,5 +310,33 @@ apex.onload=()=>{send({state:cur});send({wave:1})};
 pal.onclick=()=>{buzz();const now=Date.now();pokes=now-last<1500?pokes+1:0;last=now;if(pokes>4)say('Всё. Я зол.','angry');else if(pokes>2)say('Эй, хватит тыкать!','pout');else{say(...IDLE[n++%IDLE.length]);send({wave:1})}};
 addEventListener('pointermove',e=>{const r=apex.getBoundingClientRect();send({look:[e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2]})},{passive:true});
 say('Привет. Я Апекс, и я всё вижу.');
+/* v3: меню, донат, голос и прогулки Апекса */
+let voiceOn=true;try{voiceOn=localStorage.voice!='0'}catch(e){}
+const snd=new Audio,VOICE={'Привет. Я Апекс, и я всё вижу.':'hello','Спрашивай, я рядом':'ai','Обожаю это место!':'anim','Настроим под тебя':'set','Загадай желание ✨':'wish','Я немного вздремну…':'nap','Ого, ты меня заметил!':'seen','Соберём кому-то подарок?':'gift','Эй, хватит тыкать!':'pout','Всё. Я зол.':'angry'};
+const FATE=['Тебя ждёт приятное сообщение','Напиши первым тому, о ком думаешь','Сегодня удача на твоей стороне','Старый друг скоро объявится','Загаданное ближе, чем кажется'];FATE.forEach((f,i)=>VOICE[f]='f'+i);VOICE['Спасибо, смертный. Щедро!']='thanks';
+const say0=say;say=(text,mood)=>{say0(text,mood);if(voiceOn&&VOICE[text]&&tg.initData&&!document.hidden){snd.src='/api/voice?id='+VOICE[text];snd.play().catch(()=>{})}};
+const burst=()=>{for(let i=0;i<28;i++){const s=el('span',['⭐','✨','🪙'][i%3],'fly');document.body.append(s);s.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${(Math.random()-.5)*360}px,${-Math.random()*520}px) rotate(${Math.random()*500}deg)`,opacity:0}],{duration:900+Math.random()*700,easing:'cubic-bezier(.1,.7,.3,1)'}).onfinish=()=>s.remove()}};
+function donate(){const bg=el('div',null,'veil'),s=el('div',null,'sheet'),inp=el('input',null,'f'),pay=el('button',null,'big'),chips=el('div',null,'chips'),err=el('small');
+ Object.assign(inp,{type:'number',min:1,step:1,value:50,inputMode:'numeric'});const upd=()=>pay.textContent=`Отправить ${inp.value||0} ⭐`;inp.oninput=upd;upd();
+ [1,10,50,100,500,1000].forEach(x=>{const b=el('button','⭐ '+x);b.onclick=()=>{inp.value=x;upd();buzz()};chips.append(b)});
+ pay.onclick=async()=>{const stars=Math.floor(+inp.value);if(!(stars>=1)){err.textContent='Минимум 1 звезда';return}try{const r=await api('donate',{stars});tg.openInvoice(r.url,st=>{if(st=='paid'){bg.remove();burst();say('Спасибо, смертный. Щедро!','love');setTimeout(()=>tab=='home'&&show('home'),2500)}})}catch(e){err.textContent=e.message}};
+ s.append(el('h3','Кинуть монету'),el('small','Любая сумма от 1 звезды'),chips,inp,pay,err);bg.append(s);bg.onclick=e=>e.target==bg&&bg.remove();document.body.append(bg)}
+const group=(title,rows)=>{const l=el('div',null,'list');rows.forEach(r=>row(l,...r));if(title)v.append(el('h3',title));v.append(l);return l};
+home=async()=>{const u=tg.initDataUnsafe.user||{},top=el('div',null,'prof'),av=el('div',(u.first_name||'?')[0],'ava');if(u.photo_url){av.textContent='';av.style.backgroundImage=`url("${u.photo_url}")`}
+ const rank=el('span','Гость','rank');top.append(av,el('h2',[u.first_name,u.last_name].filter(Boolean).join(' ')||'Гость'),el('small',u.username?'@'+u.username:''),rank);v.append(top);
+ group(null,[['heart','Кинуть монету','любое количество звёзд',donate],['ai','Помощь','чат с поддержкой',()=>{page('Поддержка','home');const t=field('Ответ придёт в чат с ботом','textarea',{rows:5,maxLength:2000});action('Отправить',()=>api('support',{text:t.value}))}]]);
+ group('Развлечения',[['idea','Предсказание дня','от Апекса',()=>say(FATE[(new Date().getDate()+(u.id||0))%FATE.length],'wow')],['globe','Поделиться ботом','позвать друзей',async()=>{try{const r=await api('stats');tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+r.bot))}catch(e){say(e.message,'calm')}}],
+  ['pen',voiceOn?'Голос Апекса: включён':'Голос Апекса: выключен','нажмите, чтобы переключить',b=>{voiceOn=!voiceOn;try{localStorage.voice=voiceOn?'1':'0'}catch(e){}if(!voiceOn)snd.pause();b.querySelector('div').firstChild.textContent='Голос Апекса: '+(voiceOn?'включён':'выключен')}]]);
+ const s=await api('stats');if(tab!='home')return;rank.textContent=s.stars>=500?'👑 Легенда · '+s.stars+' ⭐':s.stars>=100?'💎 Меценат · '+s.stars+' ⭐':s.stars?'⭐ Друг бота · '+s.stars:'Гость';
+ const gr=el('div',null,'grid');[['Сообщений',s.total],['Чатов',s.chats],['Удалено',s.deleted],['Изменено',s.edited]].forEach(([n,x])=>{const c=el('div',null,'stat'),b=el('b','0'),t0=performance.now();c.append(b,el('small',n));gr.append(c);const up=now=>{const k=Math.min(1,(now-t0)/700);b.textContent=Math.round((x||0)*k);if(k<1)requestAnimationFrame(up)};requestAnimationFrame(up)});v.append(el('h3','Статистика'),gr)};
+const show0=show;show=async t=>{document.body.dataset.tab=t;await show0(t)};
+let dx=0,dy=0,drag=null,moved=false;
+const go=(x,y)=>{dx=Math.max(116-innerWidth,Math.min(0,x));dy=Math.max(260-innerHeight,Math.min(60,y));pal.style.translate=`${dx}px ${dy}px`;pal.classList.toggle('L',dx<-innerWidth/2+56)};
+face.onpointerdown=e=>{drag=[e.clientX-dx,e.clientY-dy,e.clientX,e.clientY];moved=false;face.setPointerCapture(e.pointerId);pal.classList.add('drag')};
+face.onpointermove=e=>{if(!drag)return;if(Math.hypot(e.clientX-drag[2],e.clientY-drag[3])>8)moved=true;if(moved)go(e.clientX-drag[0],e.clientY-drag[1])};
+face.onpointerup=face.onpointercancel=()=>{drag=null;pal.classList.remove('drag')};
+const tap=pal.onclick;pal.onclick=e=>{if(!moved)tap(e);moved=false};
+setInterval(()=>{if(!drag&&!document.hidden&&$('#stage').style.display!='block'){go(-Math.random()*(innerWidth-120),-Math.random()*150);send({wave:Math.random()<.4})}},11000);
+show('home');
 const start=tg.initDataUnsafe.start_param||new URLSearchParams(location.search).get('scene');if(start?.startsWith('c_'))fetch('/api/anim?id='+encodeURIComponent(start.slice(2))).then(r=>r.ok?r.json():null).then(c=>c&&play(c.scene,c));else if(start)play(start);
 </script></html>

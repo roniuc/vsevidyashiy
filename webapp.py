@@ -1,5 +1,5 @@
 """MiniApp, ИИ (OpenRouter) и анимации."""
-import asyncio, hashlib, hmac, json, os, secrets, sqlite3, time
+import asyncio, base64, hashlib, hmac, json, os, secrets, sqlite3, time
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -15,30 +15,7 @@ TOGGLES = ("catcher_enabled", "archive_enabled", "autoreply_enabled", "onetime_e
            "notify_edits", "notify_deletes", "keep_media")
 
 # ---------- анимации в чатах ----------
-def _type(text, step=3, tail=""):
-    cut = [text[:i] + "▍" for i in range(step, len(text), step)]
-    return cut + [text + tail]
-
-
-def _bar(title, n=6):
-    return [f"{title}\n{'━' * i}{'┄' * (n - i)}  {i * 100 // n}%" for i in range(n + 1)]
-
-
-def _heart():
-    rows = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
-    return ["\n".join("".join("❤️" if c == "1" and y < n else "🤍" for c in r) for y, r in enumerate(rows)) for n in range(7)]
-
-
-TEXT = {
-    ".люблю": _type("знаешь, что я хочу сказать?") + _type("я тебя люблю", 2, " ❤️"),
-    ".сердце": _heart() + ["\n".join(_heart()[-1].split("\n")) + "\n\nэто тебе"],
-    ".нг": _bar("загружаю новый год") + ["— 3 —", "— 2 —", "— 1 —", "✦ ˚ ✧\nС новым годом!\n✧ ˚ ✦"],
-    ".извини": _type("я был неправ…") + _type("мне правда жаль.") + _type("простишь меня?", 2, " 🤍"),
-    ".доброе утро": ["▁", "▁▂▃", "▁▂▃▅▆", "▁▂▃▅▆▇█  ☀️"] + _type("доброе утро", 2, " ☀️"),
-    ".сладких снов": ["·", "·  ✦", "✧  ·  ✦\n     ☾"] + _type("✧  ·  ✦\n     ☾\nсладких снов", 3),
-    ".скучаю": _type("тут такое дело…") + _type("я очень по тебе скучаю", 3, " 🥺"),
-    ".взлом": _bar("> подключаюсь к твоему сердцу") + ["> доступ получен ✓", "> внутри найдено: я 🤍"],
-}
+TEXT = {}
 # команда -> (сцена в MiniApp, подпись)
 SCENES = {
     ".подарок": ("gift", "<i>тебе подарок</i> 🎁"),
@@ -127,6 +104,19 @@ def check_init_data(raw: str, token: str):
         return json.loads(data["user"])
     except (KeyError, ValueError):
         return None
+
+
+PHRASES = {
+    "hello": "Well, well. I am Apex, and I see everything.", "ai": "Ask away. I'm right here.",
+    "anim": "Oh, I love this place!", "set": "Let's tune things to your taste.",
+    "wish": "Go on, make a wish.", "nap": "I think I'll take a little nap.",
+    "seen": "Oh! So you noticed me.", "gift": "Shall we wrap a gift for someone?",
+    "pout": "Hey, stop poking me!", "angry": "That's it. Now I'm angry.",
+    "thanks": "Thank you, mortal. How generous!",
+    "f0": "A pleasant message is on its way to you.", "f1": "Text first the one you keep thinking about.",
+    "f2": "Luck is on your side today.", "f3": "An old friend will show up soon.",
+    "f4": "Your wish is closer than it seems.",
+}
 
 
 def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id):
@@ -272,7 +262,8 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
         u = await auth(req)
         r = await query("SELECT COUNT(*) total, COUNT(DISTINCT chat_id) chats, SUM(is_deleted) deleted, "
                         "COUNT(edited_at) edited FROM messages WHERE owner_id = ?", (u["user_id"],))
-        return web.json_response(r[0])
+        me_ = await bot().me()
+        return web.json_response({**r[0], "bot": me_.username, "stars": await extras.opt(f"stars:{u['user_id']}") or 0})
 
     async def rules(req):
         u = await auth(req)
@@ -291,8 +282,17 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
 
     async def donate(req):
         await auth(req)
-        url = await bot().create_invoice_link(title="Монетка боту", description="Добровольная поддержка проекта",
-                                              payload="donate", currency="XTR", prices=[LabeledPrice(label="Монетка", amount=25)])
+        try:
+            stars = int((await req.json()).get("stars", 0))
+        except (TypeError, ValueError):
+            stars = 0
+        if stars < 1:
+            raise web.HTTPBadRequest(text="Минимум 1 звезда")
+        try:
+            url = await bot().create_invoice_link(title="Монетка боту", description="Добровольная поддержка проекта",
+                                              payload="donate", currency="XTR", prices=[LabeledPrice(label="Монетка", amount=stars)])
+        except Exception:
+            raise web.HTTPBadRequest(text="Telegram не принял такую сумму, попробуйте меньше")
         return web.json_response({"url": url})
 
     async def support(req):
@@ -305,13 +305,38 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
 
     async def gift(req):
         name = {"/gift": "gift.html", "/apex": "apex.html"}.get(req.path, "gift_addon.html")
-        return web.FileResponse(Path(__file__).with_name(name))
+        res = web.Response(body=Path(__file__).with_name(name).read_bytes(), content_type="text/html",
+                           headers={"Cache-Control": "public, max-age=600"})
+        res.enable_compression()
+        return res
+
+    voice_lock = asyncio.Lock()
+
+    async def voice(req):
+        key, el_key = req.query.get("id", ""), os.getenv("ELEVENLABS_API_KEY", "")
+        if key not in PHRASES or not el_key:
+            raise web.HTTPNotFound()
+        vid = os.getenv("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb")
+        async with voice_lock:  # каждая фраза оплачивается один раз
+            saved = await extras.opt(f"voice:{vid}:{key}")
+            if not saved:
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as s:
+                    async with s.post(f"https://api.elevenlabs.io/v1/text-to-speech/{vid}",
+                                      headers={"xi-api-key": el_key},
+                                      json={"text": PHRASES[key], "model_id": "eleven_flash_v2_5"}) as r:
+                        if r.status != 200:
+                            raise web.HTTPBadGateway()
+                        saved = base64.b64encode(await r.read()).decode()
+                await extras.put(f"voice:{vid}:{key}", saved)
+        return web.Response(body=base64.b64decode(saved), content_type="audio/mpeg",
+                            headers={"Cache-Control": "public, max-age=86400"})
 
     app.router.add_get("/api/stats", stats)
     app.router.add_route("*", "/api/rules", rules)
     app.router.add_post("/api/donate", donate)
     app.router.add_post("/api/support", support)
     app.router.add_get("/gift", gift)
+    app.router.add_get("/api/voice", voice)
     app.router.add_get("/apex", gift)
     app.router.add_get("/gift-addon", gift)
     extras.setup(app, auth, bot, admin_id, [*SCENES, *TEXT])
