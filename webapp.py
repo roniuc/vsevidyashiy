@@ -1,5 +1,5 @@
 """MiniApp, ИИ (OpenRouter) и анимации."""
-import asyncio, hashlib, hmac, json, os, time
+import asyncio, hashlib, hmac, json, os, secrets, sqlite3, time
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -14,24 +14,38 @@ TOGGLES = ("catcher_enabled", "archive_enabled", "autoreply_enabled", "onetime_e
            "notify_edits", "notify_deletes", "keep_media")
 
 # ---------- анимации в чатах ----------
+def _type(text, step=3, tail=""):
+    cut = [text[:i] + "▍" for i in range(step, len(text), step)]
+    return cut + [text + tail]
+
+
+def _bar(title, n=6):
+    return [f"{title}\n{'━' * i}{'┄' * (n - i)}  {i * 100 // n}%" for i in range(n + 1)]
+
+
+def _heart():
+    rows = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
+    return ["\n".join("".join("❤️" if c == "1" and y < n else "🤍" for c in r) for y, r in enumerate(rows)) for n in range(7)]
+
+
 TEXT = {
-    ".люблю": ["🤍", "🤍❤️", "❤️🧡💛", "❤️🧡💛💚💙💜", "я…", "я тебя…", "я тебя люблю ❤️"],
-    ".нг": ["🎄", "🎄✨", "✨🎄✨\n3…", "✨🎄✨\n2…", "✨🎄✨\n1…", "🎆🎇🎆\nС Новым годом! 🥳"],
-    ".печатает": ["п", "пе", "печ", "печа", "печат", "печата", "печатае", "печатает…"],
-    ".извини": ["🥺", "прости…", "прости меня…", "прости меня пожалуйста 🥺👉👈"],
-    ".цветы": ["🌱", "🌿", "🌷", "🌷🌹🌷", "💐 это тебе"],
-    ".доброе утро": ["🌑", "🌘", "🌗", "🌅", "☀️ Доброе утро!"],
-    ".сладких снов": ["🌆", "🌙", "🌙 ⭐", "🌙 ⭐ 💤", "Сладких снов 😴"],
-    ".взлом": [f"💻 взлом… {'▓' * i}{'░' * (10 - i)} {i * 10}%" for i in range(0, 11, 2)] + ["✅ шутка))"],
-    ".сердце": ["🤍", "❤️", "❤️❤️\n❤️❤️", "🤍❤️🤍❤️🤍\n❤️❤️❤️❤️❤️\n❤️❤️❤️❤️❤️\n🤍❤️❤️❤️🤍\n🤍🤍❤️🤍🤍", "💖 ты в моём сердце 💖"],
-    ".ракета": ["🚀\n\n\n\n🌍", "\u2800\n🚀\n🔥\n\n🌍", "🌟\n\u2800\n\u2800\n🚀\n🔥", "🌕🚀 долетели!"],
-    ".салют": ["🎇", "✨🎆✨", "🎉✨🎆✨🎉", "✨ 🎊 ✨", "🥳 Ура!"],
-    ".поцелуй": ["😗        🙂", "  😗     🙂", "    😗  🙂", "      😘🥰", "💋 чмок"],
-    ".луна": list("🌑🌒🌓🌔🌕🌖🌗🌘🌑🌕"),
-    ".дождь": ["☁️", "🌧\n💧", "🌧\n💧💧\n💧", "⛅️", "🌈 после дождя всегда радуга"],
+    ".люблю": _type("знаешь, что я хочу сказать?") + _type("я тебя люблю", 2, " ❤️"),
+    ".сердце": _heart() + ["\n".join(_heart()[-1].split("\n")) + "\n\nэто тебе"],
+    ".нг": _bar("загружаю новый год") + ["— 3 —", "— 2 —", "— 1 —", "✦ ˚ ✧\nС новым годом!\n✧ ˚ ✦"],
+    ".извини": _type("я был неправ…") + _type("мне правда жаль.") + _type("простишь меня?", 2, " 🤍"),
+    ".доброе утро": ["▁", "▁▂▃", "▁▂▃▅▆", "▁▂▃▅▆▇█  ☀️"] + _type("доброе утро", 2, " ☀️"),
+    ".сладких снов": ["·", "·  ✦", "✧  ·  ✦\n     ☾"] + _type("✧  ·  ✦\n     ☾\nсладких снов", 3),
+    ".скучаю": _type("тут такое дело…") + _type("я очень по тебе скучаю", 3, " 🥺"),
+    ".взлом": _bar("> подключаюсь к твоему сердцу") + ["> доступ получен ✓", "> внутри найдено: я 🤍"],
 }
 # команда -> (сцена в MiniApp, подпись)
 SCENES = {
+    ".фейерверк": ("fire", "<i>для тебя</i> ✨"),
+    ".деньрождения": ("cake", "<i>для тебя</i> ✨"),
+    ".море": ("sea", "<i>для тебя</i> ✨"),
+    ".город": ("city", "<i>для тебя</i> ✨"),
+    ".дыра": ("hole", "<i>меня к тебе тянет</i>"),
+    ".закат": ("sunset", "<i>смотри, какой закат</i>"),
     ".цветок": ("bloom", "<i>для тебя</i> ✨"),
     ".лавю": ("heart", "<i>для тебя</i> ✨"),
     ".вселенная": ("galaxy", "<i>для тебя</i> ✨"),
@@ -42,6 +56,7 @@ SCENES = {
     ".ливень": ("rain", "<i>для тебя</i> ✨"),
 }
 _busy, _tasks, _last_ai = set(), set(), {}
+_db = ""
 
 
 async def _play(bot, message, frames):
@@ -54,7 +69,7 @@ async def _play(bot, message, frames):
             await asyncio.sleep(e.retry_after)
         except Exception:
             break
-        await asyncio.sleep(0.8)
+        await asyncio.sleep(0.45)
     _busy.discard(key[:2])
 
 
@@ -70,8 +85,16 @@ async def try_animation(bot, message, owner_id) -> bool:
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
         return True
-    if cmd in SCENES:
-        scene, caption = SCENES[cmd]
+    scene, caption = SCENES.get(cmd, (None, None))
+    if cmd == ".моя" or cmd.startswith(".моя "):
+        code = (message.text or "").strip()[5:]
+        async with aiosqlite.connect(_db) as db:
+            cur = await db.execute("SELECT id FROM custom WHERE owner_id = ? AND (? = '' OR id = ?) ORDER BY rowid DESC",
+                                   (owner_id, code, code))
+            found = await cur.fetchone()
+        if found:
+            scene, caption = f"c_{found[0]}", "<i>это для тебя</i> ✨"
+    if scene:
         me = await bot.me()
         kb = Kb(inline_keyboard=[[Btn(text="открыть", url=f"https://t.me/{me.username}?startapp={scene}")]])
         try:
@@ -99,6 +122,12 @@ def check_init_data(raw: str, token: str):
 
 
 def setup(app, *, token, db_path, ensure_user, check_maintenance):
+    global _db
+    _db = db_path
+    with sqlite3.connect(db_path) as con:
+        con.execute("CREATE TABLE IF NOT EXISTS custom (id TEXT PRIMARY KEY, owner_id INTEGER, data TEXT)")
+    con.close()
+
     async def query(sql, args=()):
         async with aiosqlite.connect(db_path) as db:
             db.row_factory = aiosqlite.Row
@@ -149,23 +178,76 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance):
             return web.Response(status=429, text="Слишком часто, подождите пару секунд")
         _last_ai[u["user_id"]] = time.time()
         history = [{"role": m["role"], "content": str(m["content"])[:4000]}
-                   for m in (await req.json()).get("messages", [])[-10:]
+                   for m in (await req.json()).get("messages", [])[-12:]
                    if m.get("role") in ("user", "assistant")]
-        system = {"role": "system", "content": "Ты дружелюбный ИИ-ассистент в Telegram-боте. Отвечай кратко, на языке пользователя."}
+        system = {"role": "system", "content": "Ты дружелюбный ИИ-ассистент в Telegram. Отвечай по делу, на языке пользователя."}
+        out = web.StreamResponse(headers={"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache"})
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as s:
                 async with s.post("https://openrouter.ai/api/v1/chat/completions",
                                   headers={"Authorization": f"Bearer {AI_KEY}"},
-                                  json={"model": AI_MODEL, "messages": [system, *history], "max_tokens": 1500}) as r:
-                    data = await r.json()
-            return web.json_response({"text": data["choices"][0]["message"]["content"] or "Пустой ответ"})
+                                  json={"model": AI_MODEL, "messages": [system, *history],
+                                        "max_tokens": 1500, "stream": True}) as r:
+                    r.raise_for_status()
+                    async for line in r.content:
+                        if not line.startswith(b"data: ") or b"[DONE]" in line:
+                            continue
+                        choices = json.loads(line[6:]).get("choices") or [{}]
+                        piece = choices[0].get("delta", {}).get("content")
+                        if piece:
+                            if not out.prepared:
+                                await out.prepare(req)
+                            await out.write(piece.encode())
         except Exception:
+            if not out.prepared:
+                return web.Response(status=502, text="Модель не ответила, попробуйте ещё раз")
+        if not out.prepared:
             return web.Response(status=502, text="Модель не ответила, попробуйте ещё раз")
+        return out
+
+    async def custom_list(req):
+        u = await auth(req)
+        rows = await query("SELECT id, data FROM custom WHERE owner_id = ? ORDER BY rowid DESC", (u["user_id"],))
+        return web.json_response([{"id": r["id"], "name": json.loads(r["data"])["name"]} for r in rows])
+
+    async def custom_save(req):
+        u = await auth(req)
+        try:
+            d = await req.json()
+            data = {"name": str(d["name"])[:40], "scene": str(d["scene"])[:20],
+                    "texts": [str(x)[:120] for x in d["texts"][:20]],
+                    "sec": min(10.0, max(0.5, float(d["sec"]))), "until": int(d["until"]),
+                    "html": str(d["html"])}
+        except (KeyError, TypeError, ValueError):
+            raise web.HTTPBadRequest(text="Проверьте поля")
+        if len(data["html"]) > 100_000:
+            raise web.HTTPBadRequest(text="Файл больше 100 КБ")
+        count = await query("SELECT COUNT(*) n FROM custom WHERE owner_id = ?", (u["user_id"],))
+        if count[0]["n"] >= 30:
+            raise web.HTTPBadRequest(text="Максимум 30 анимаций, удалите лишние")
+        await query("INSERT INTO custom VALUES (?, ?, ?)",
+                    (secrets.token_urlsafe(6), u["user_id"], json.dumps(data, ensure_ascii=False)))
+        return web.json_response({})
+
+    async def custom_del(req):
+        u = await auth(req)
+        await query("DELETE FROM custom WHERE id = ? AND owner_id = ?", (str((await req.json()).get("id")), u["user_id"]))
+        return web.json_response({})
+
+    async def anim(req):  # открыта получателям по коду
+        rows = await query("SELECT data FROM custom WHERE id = ?", (req.query.get("id", ""),))
+        if not rows:
+            raise web.HTTPNotFound()
+        return web.json_response(json.loads(rows[0]["data"]))
 
     async def page(_):
         return web.FileResponse(Path(__file__).with_name("webapp.html"), headers={"Cache-Control": "no-cache"})
 
     app.router.add_get("/app", page)
+    app.router.add_get("/api/custom", custom_list)
+    app.router.add_post("/api/custom", custom_save)
+    app.router.add_post("/api/custom/del", custom_del)
+    app.router.add_get("/api/anim", anim)
     app.router.add_get("/api/me", me)
     app.router.add_get("/api/chats", chats)
     app.router.add_post("/api/toggle", toggle)
