@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новогодний 2.5D-подарок</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0b0d17;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        /* Сцена с перспективой */
+        #stage {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            perspective: 1100px;
+            background: #0d0f1a;
+        }
+
+        /* Мир, который плавно двигается (параллакс и подъём камеры) */
+        #world {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        /* Фиксация камеры выше окна после открытия */
+        #world.camera-open {
+            transform: translateY(18vh) scale(1.06) rotateX(-6deg) !important;
+        }
+
+        /* Стена комнаты */
+        .room-wall {
+            background: linear-gradient(180deg, #1b1218 0%, #24161e 58%, #150e12 100%);
+        }
+
+        /* Тёплый ореол от лампы */
+        .warm-ambient {
+            background: radial-gradient(circle at 22% 72%, rgba(255, 190, 85, 0.32) 0%, rgba(255, 140, 40, 0.08) 38%, transparent 65%);
+        }
+
+        /* Кинематографичная виньетка */
+        .vignette {
+            background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(4, 6, 14, 0.65) 100%);
+        }
+
+        /* Окно */
+        .window-frame {
+            background: #231712;
+            border: 12px solid #231712;
+            border-radius: 16px;
+            box-shadow:
+                0 20px 60px rgba(0,0,0,0.7),
+                inset 0 0 25px rgba(120, 170, 255, 0.15);
+            overflow: hidden;
+        }
+
+        .window-sky {
+            background: linear-gradient(180deg, #0b162c 0%, #152b4f 55%, #2a476e 100%);
+        }
+
+        /* Мягкое лунное свечение */
+        .moon-glow {
+            background: radial-gradient(circle, rgba(255, 248, 220, 0.95) 0%, rgba(255, 240, 190, 0.35) 30%, transparent 70%);
+        }
+
+        /* Перекладины рамы */
+        .mullion-v {
+            position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            width: 12px;
+            transform: translateX(-50%);
+            background: #231712;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+        .mullion-h {
+            position: absolute;
+            left: 0; right: 0; top: 52%;
+            height: 12px;
+            transform: translateY(-50%);
+            background: #231712;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+
+        /* Провод гирлянды */
+        .garland-wire {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .bulb {
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            animation: twinkle 2.2s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.7; filter: brightness(0.9); }
+            50% { opacity: 1; filter: brightness(1.45); }
+        }
+
+        /* Деревянный стол */
+        .table-surface {
+            background: linear-gradient(180deg, #4b321e 0%, #3a2515 35%, #26170c 100%);
+            box-shadow: inset 0 6px 24px rgba(0,0,0,0.55), 0 -10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Настольная лампа */
+        .lamp-wrap {
+            position: absolute;
+            left: 10%;
+            bottom: 22%;
+            width: 82px;
+            height: 140px;
+            z-index: 8;
+            pointer-events: none;
+        }
+        @media (min-width: 640px) {
+            .lamp-wrap {
+                left: 18%;
+                bottom: 20%;
+                width: 110px;
+                height: 175px;
+            }
+        }
+        .lamp-shade {
+            position: relative;
+            width: 100%;
+            height: 58%;
+            background: linear-gradient(180deg, #ffdd77 0%, #ffb73b 100%);
+            clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+            box-shadow: 0 20px 60px rgba(255, 190, 60, 0.55);
+            border-radius: 4px;
+        }
+        .lamp-stand {
+            width: 14%;
+            height: 36%;
+            margin: 0 auto;
+            background: linear-gradient(90deg, #6e4f28, #b88b4a, #5c401e);
+        }
+        .lamp-base {
+            width: 72%;
+            height: 12%;
+            margin: -2px auto 0;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #8f6736, #473117);
+            box-shadow: 0 8px 18px rgba(0,0,0,0.6);
+        }
+        .lamp-halo {
+            position: absolute;
+            left: 50%;
+            top: 40%;
+            width: 240px;
+            height: 240px;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle, rgba(255, 200, 90, 0.35) 0%, transparent 68%);
+            pointer-events: none;
+        }
+
+        /* 2.5D подарочная коробка */
+        .gift-anchor {
+            position: absolute;
+            left: 54%;
+            bottom: 11%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 150px;
+            perspective: 900px;
+            z-index: 10;
+            cursor: pointer;
+        }
+        @media (min-width: 640px) {
+            .gift-anchor {
+                left: 50%;
+                bottom: 12%;
+                width: 180px;
+                height: 180px;
+            }
+        }
+
+        .gift-shadow {
+            position: absolute;
+            left: 50%;
+            bottom: -14px;
+            width: 130%;
+            height: 36px;
+            transform: translateX(-50%);
+            background: radial-gradient(ellipse, rgba(0,0,0,0.75) 0%, transparent 72%);
+            transition: opacity 0.8s ease;
+        }
+
+        .gift {
+            --size: 132px;
+            --half: 66px;
+            position: relative;
+            width: var(--size);
+            height: var(--size);
+            margin: 0 auto;
+            transform-style: preserve-3d;
+            transform: rotateX(-20deg) rotateY(-24deg);
+            transition: transform 0.35s ease;
+        }
+        @media (min-width: 640px) {
+            .gift {
+                --size: 160px;
+                --half: 80px;
+            }
+        }
+
+        /* Тряска при нажатиях */
+        .gift.shaking {
+            animation: giftShake 0.42s ease-in-out;
+        }
+        @keyframes giftShake {
+            0%   { transform: rotateX(-20deg) rotateY(-24deg) translate3d(0,0,0); }
+            20%  { transform: rotateX(-22deg) rotateY(-28deg) translate3d(-5px,-4px,0) rotateZ(-3deg); }
+            40%  { transform: rotateX(-18deg) rotateY(-20deg) translate3d(5px,-6px,0) rotateZ(3deg); }
+            60%  { transform: rotateX(-22deg) rotateY(-27deg) translate3d(-4px,-2px,0) rotateZ(-2deg); }
+            80%  { transform: rotateX(-19deg) rotateY(-22deg) translate3d(3px,0,0) rotateZ(1deg); }
+            100% { transform: rotateX(-20deg) rotateY(-24deg) translate3d(0,0,0); }
+        }
+
+        /* Грани коробки */
+        .face {
+            position: absolute;
+            width: var(--size);
+            height: var(--size);
+            backface-visibility: visible;
+            border: 1px solid rgba(110, 10, 18, 0.65);
+            background:
+                linear-gradient(145deg, #c92534 0%, #991724 65%, #730e19 100%);
+            box-shadow: inset 0 0 22px rgba(0,0,0,0.35);
+            transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-style: preserve-3d;
+        }
+
+        /* Вертикальная золотая лента на стенках */
+        .face::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 22%;
+            height: 100%;
+            transform: translateX(-50%);
+            background: linear-gradient(90deg, #b88412 0%, #ffe066 45%, #d99b1e 100%);
+            box-shadow: 0 0 8px rgba(0,0,0,0.3);
+        }
+
+        .face-bottom {
+            transform: rotateX(-90deg) translateZ(var(--half));
+            background: #14080a;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9);
+        }
+        .face-bottom::after { display: none; }
+
+        .face-front {
+            transform: translateZ(var(--half));
+            transform-origin: bottom center;
+        }
+        .face-back {
+            transform: rotateY(180deg) translateZ(var(--half));
+            transform-origin: bottom center;
+        }
+        .face-left {
+            transform: rotateY(-90deg) translateZ(var(--half));
+            transform-origin: bottom center;
+        }
+        .face-right {
+            transform: rotateY(90deg) translateZ(var(--half));
+            transform-origin: bottom center;
+        }
+
+        /* Внутренняя сторона (пустота) */
+        .face-inner {
+            position: absolute;
+            inset: 0;
+            background: #2b1815;
+            transform: translateZ(-1px);
+            backface-visibility: visible;
+        }
+
+        /* Крышка (смотрит строго вверх) */
+        .lid-group {
+            position: absolute;
+            width: calc(var(--size) + 12px);
+            height: calc(var(--size) + 12px);
+            left: -6px;
+            top: -6px;
+            transform-style: preserve-3d;
+            transform: translateY(-4px);
+            transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 1s ease;
+        }
+
+        .lid-top {
+            position: absolute;
+            inset: 0;
+            transform: rotateX(90deg) translateZ(var(--half));
+            background: linear-gradient(135deg, #de2c3c 0%, #a81826 70%, #7d0f1b 100%);
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: inset 0 0 18px rgba(0,0,0,0.28);
+            transform-style: preserve-3d;
+        }
+
+        /* Перекрестие лент на крышке */
+        .lid-ribbon-v {
+            position: absolute;
+            left: 50%; top: 0;
+            width: 21%; height: 100%;
+            transform: translateX(-50%) translateZ(1px);
+            background: linear-gradient(90deg, #b88412 0%, #ffe680 48%, #d99b1e 100%);
+        }
+        .lid-ribbon-h {
+            position: absolute;
+            top: 50%; left: 0;
+            height: 21%; width: 100%;
+            transform: translateY(-50%) translateZ(1px);
+            background: linear-gradient(180deg, #b88412 0%, #ffe680 48%, #d99b1e 100%);
+        }
+
+        /* Объёмный 3D-бантик */
+        .bow {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 0;
+            height: 0;
+            transform: translateZ(2px);
+            transform-style: preserve-3d;
+        }
+        .bow-loop {
+            position: absolute;
+            width: 44px;
+            height: 22px;
+            left: -22px;
+            top: -11px;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            border: 6px solid #f7ca44;
+            background: radial-gradient(circle at 40% 35%, rgba(255,244,170,0.85), rgba(180,120,10,0.35));
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            transform-origin: center center;
+        }
+        .bow-loop.l1 { transform: rotateZ(25deg) translateX(22px) rotateY(42deg) rotateX(22deg); }
+        .bow-loop.l2 { transform: rotateZ(205deg) translateX(22px) rotateY(42deg) rotateX(22deg); }
+        .bow-loop.l3 { transform: rotateZ(-25deg) translateX(22px) rotateY(42deg) rotateX(22deg); }
+        .bow-loop.l4 { transform: rotateZ(155deg) translateX(22px) rotateY(42deg) rotateX(22deg); }
+        .bow-knot {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            left: -11px;
+            top: -11px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fff099 0%, #f0b92d 60%, #9c6b08 100%);
+            transform: translateZ(14px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+        }
+
+        /* Состояние открытия: крышка взлетает, все 4 стенки раскладываются на стол */
+        .gift.opened .lid-group {
+            transform: translateY(-230px) translateX(110px) rotateZ(28deg) rotateX(40deg) rotateY(35deg);
+            opacity: 0;
+        }
+        .gift.opened .face-front {
+            transform: translateZ(var(--half)) rotateX(-90deg);
+        }
+        .gift.opened .face-back {
+            transform: rotateY(180deg) translateZ(var(--half)) rotateX(-90deg);
+        }
+        .gift.opened .face-left {
+            transform: rotateY(-90deg) translateZ(var(--half)) rotateX(-90deg);
+        }
+        .gift.opened .face-right {
+            transform: rotateY(90deg) translateZ(var(--half)) rotateX(-90deg);
+        }
+    </style>
+</head>
+<body>
+    <div id="stage">
+        <div id="world">
+            <!-- Стена уютной комнаты -->
+            <div class="room-wall absolute inset-0"></div>
+            <div class="warm-ambient absolute inset-0 pointer-events-none"></div>
+
+            <!-- Окно со снегом, звёздами и ёлками -->
+            <div class="window-frame absolute left-1/2 top-[7%] -translate-x-1/2 w-[84vw] max-w-[660px] h-[52vh]">
+                <div class="window-sky relative w-full h-full">
+                    <!-- Луна -->
+                    <div class="moon-glow absolute right-[12%] top-[14%] w-28 h-28 rounded-full"></div>
+
+                    <!-- Сугробы и ёлки за окном -->
+                    <svg class="absolute bottom-0 left-0 w-full h-[55%]" viewBox="0 0 600 260" preserveAspectRatio="none">
+                        <path d="M0,190 Q150,150 300,185 T600,175 L600,260 L0,260 Z" fill="#dce7f2" opacity="0.22"/>
+                        <!-- Левая пара ёлок -->
+                        <g transform="translate(115, 70)">
+                            <polygon points="35,0 0,130 70,130" fill="#17382b"/>
+                            <polygon points="35,0 12,48 58,48" fill="#e6f0fa" opacity="0.8"/>
+                        </g>
+                        <g transform="translate(175, 100)">
+                            <polygon points="28,0 0,105 56,105" fill="#1f4737"/>
+                            <polygon points="28,0 10,38 46,38" fill="#e6f0fa" opacity="0.78"/>
+                        </g>
+                        <!-- Правая ёлка -->
+                        <g transform="translate(410, 62)">
+                            <polygon points="42,0 0,148 84,148" fill="#153328"/>
+                            <polygon points="42,0 14,52 70,52" fill="#e6f0fa" opacity="0.82"/>
+                        </g>
+                        <path d="M0,215 Q160,188 330,212 T600,200 L600,260 L0,260 Z" fill="#eef4fa"/>
+                    </svg>
+
+                    <!-- Канвас снега и звёзд -->
+                    <canvas id="snow-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                    <!-- Перекладины окна -->
+                    <div class="mullion-v"></div>
+                    <div class="mullion-h"></div>
+                </div>
+            </div>
+
+            <!-- Гирлянда поверх окна -->
+            <div id="garland" class="absolute left-1/2 top-[5%] -translate-x-1/2 w-[90vw] max-w-[840px] h-16 pointer-events-none z-10">
+                <svg class="garland-wire" viewBox="0 0 840 64" preserveAspectRatio="none">
+                    <path d="M0,4 Q420,56 840,4" fill="none" stroke="rgba(25,18,15,0.85)" stroke-width="2.5"/>
+                </svg>
+            </div>
+
+            <!-- Деревянный стол (передний план) -->
+            <div class="table-surface absolute left-0 right-0 bottom-0 h-[34vh]"></div>
+
+            <!-- Настольная лампа -->
+            <div class="lamp-wrap">
+                <div class="lamp-halo"></div>
+                <div class="lamp-shade"></div>
+                <div class="lamp-stand"></div>
+                <div class="lamp-base"></div>
+            </div>
+
+            <!-- Подарок -->
+            <div class="gift-anchor" id="gift-anchor">
+                <div class="gift-shadow"></div>
+                <div class="gift" id="gift">
+                    <div class="face face-bottom"></div>
+                    <div class="face face-front"><div class="face-inner"></div></div>
+                    <div class="face face-back"><div class="face-inner"></div></div>
+                    <div class="face face-left"><div class="face-inner"></div></div>
+                    <div class="face face-right"><div class="face-inner"></div></div>
+
+                    <div class="lid-group">
+                        <div class="lid-top">
+                            <div class="lid-ribbon-v"></div>
+                            <div class="lid-ribbon-h"></div>
+                            <div class="bow">
+                                <div class="bow-loop l1"></div>
+                                <div class="bow-loop l2"></div>
+                                <div class="bow-loop l3"></div>
+                                <div class="bow-loop l4"></div>
+                                <div class="bow-knot"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Канвас для золотых искр при открытии -->
+        <canvas id="fx-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
+        <!-- Кинематографичная виньетка -->
+        <div class="vignette absolute inset-0 pointer-events-none z-30"></div>
+    </div>
+
+    <script>
+        // --- 1. Генерация мерцающей гирлянды ---
+        const garland = document.getElementById('garland');
+        const bulbColors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#fff3b0'];
+        const totalBulbs = 15;
+        for (let i = 0; i < totalBulbs; i++) {
+            const t = i / (totalBulbs - 1);
+            const x = t * 100;
+            // Парабола под провод
+            const y = 6 + (4 * t * (1 - t)) * 46;
+            const bulb = document.createElement('div');
+            const color = bulbColors[i % bulbColors.length];
+            bulb.className = 'bulb';
+            bulb.style.left = `${x}%`;
+            bulb.style.top = `${y}%`;
+            bulb.style.background = color;
+            bulb.style.boxShadow = `0 0 12px ${color}, 0 0 24px ${color}`;
+            bulb.style.animationDelay = `${(i * 0.23).toFixed(2)}s`;
+            garland.appendChild(bulb);
+        }
+
+        // --- 2. Многослойный 2.5D-снег и звёзды за окном ---
+        const snowCanvas = document.getElementById('snow-canvas');
+        const ctx = snowCanvas.getContext('2d');
+        let flakes = [];
+        let stars = [];
+
+        function resizeSnow() {
+            snowCanvas.width = snowCanvas.offsetWidth;
+            snowCanvas.height = snowCanvas.offsetHeight;
+            flakes = Array.from({ length: 120 }, () => ({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * snowCanvas.height,
+                r: Math.random() * 2.8 + 0.9,
+                speedY: Math.random() * 1.1 + 0.45,
+                speedX: (Math.random() - 0.5) * 0.4,
+                alpha: Math.random() * 0.65 + 0.25
+            }));
+            stars = Array.from({ length: 45 }, () => ({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * (snowCanvas.height * 0.55),
+                r: Math.random() * 1.4 + 0.4,
+                phase: Math.random() * Math.PI * 2
+            }));
+        }
+
+        function drawSnow(time = 0) {
+            ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+
+            // Мерцающие звёзды
+            for (const s of stars) {
+                const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.0012 + s.phase));
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 250, 220, ${twinkle * 0.85})`;
+                ctx.fill();
+            }
+
+            // Падающий снег
+            for (const f of flakes) {
+                f.y += f.speedY;
+                f.x += f.speedX + Math.sin(f.y * 0.015) * 0.25;
+                if (f.y > snowCanvas.height) {
+                    f.y = -5;
+                    f.x = Math.random() * snowCanvas.width;
+                }
+                if (f.x > snowCanvas.width) f.x = 0;
+                if (f.x < 0) f.x = snowCanvas.width;
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(240, 248, 255, ${f.alpha})`;
+                ctx.fill();
+            }
+            requestAnimationFrame(drawSnow);
+        }
+
+        // --- 2.5. Золотые искры при открытии подарка ---
+        const fxCanvas = document.getElementById('fx-canvas');
+        const fxCtx = fxCanvas.getContext('2d');
+        let sparks = [];
+
+        function resizeFx() {
+            fxCanvas.width = window.innerWidth;
+            fxCanvas.height = window.innerHeight;
+        }
+
+        function spawnSparks(originX, originY, count = 90) {
+            const palette = ['#fef08a', '#fbbf24', '#f59e0b', '#ffffff', '#fde68a'];
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 7 + 2;
+                sparks.push({
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - Math.random() * 4,
+                    r: Math.random() * 3.5 + 1,
+                    life: 1,
+                    decay: Math.random() * 0.014 + 0.008,
+                    color: palette[Math.floor(Math.random() * palette.length)]
+                });
+            }
+        }
+
+        function drawFx() {
+            fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+            sparks = sparks.filter(p => p.life > 0);
+            for (const p of sparks) {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12;
+                p.vx *= 0.99;
+                p.life -= p.decay;
+
+                fxCtx.save();
+                fxCtx.globalAlpha = Math.max(0, p.life);
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                fxCtx.fillStyle = p.color;
+                fxCtx.shadowColor = p.color;
+                fxCtx.shadowBlur = 10;
+                fxCtx.fill();
+                fxCtx.restore();
+            }
+            requestAnimationFrame(drawFx);
+        }
+
+        // --- 3. Интерактивное открытие подарка (4 нажатия) ---
+        const gift = document.getElementById('gift');
+        const giftAnchor = document.getElementById('gift-anchor');
+        const world = document.getElementById('world');
+        let clicks = 0;
+        const maxClicks = 4;
+        let opened = false;
+
+        // Живой 2.5D-параллакс до открытия
+        window.addEventListener('pointermove', (e) => {
+            if (opened) return;
+            const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+            const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+            world.style.transform = `rotateY(${nx * 2.2}deg) rotateX(${-ny * 1.8}deg)`;
+        });
+
+        giftAnchor.addEventListener('click', () => {
+            if (opened) return;
+            clicks++;
+            const rect = gift.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+
+            if (clicks < maxClicks) {
+                gift.classList.remove('shaking');
+                void gift.offsetWidth;
+                gift.classList.add('shaking');
+                spawnSparks(cx, cy - 20, 14);
+            } else {
+                opened = true;
+                world.style.transform = '';
+                gift.classList.add('opened');
+                world.classList.add('camera-open');
+                spawnSparks(cx, cy - 30, 110);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            resizeSnow();
+            resizeFx();
+        });
+        window.onload = () => {
+            resizeSnow();
+            resizeFx();
+            drawSnow();
+            drawFx();
+        };
+    </script>
+</body>
+</html>

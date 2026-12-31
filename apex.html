@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Апекс — Интерактивная 2D SVG-модель</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+      transition: background 0.6s ease, color 0.4s ease;
+    }
+
+    /* Темы фона */
+    body.bg-dark {
+      background: radial-gradient(circle at 50% 42%, #19162b 0%, #0d0b18 58%, #06050c 100%);
+      color: #f3f4f6;
+    }
+
+    body.bg-space {
+      background: radial-gradient(ellipse at 30% 25%, #24124a 0%, #0f172a 48%, #020617 100%);
+      color: #f8fafc;
+    }
+
+    body.bg-light {
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e9edf5 65%, #d6deeb 100%);
+      color: #111827;
+    }
+
+    body.state-angry.bg-dark,
+    body.state-angry.bg-space {
+      background: radial-gradient(circle at 50% 42%, #3f0a17 0%, #1a040a 60%, #070103 100%);
+    }
+
+    body.state-angry.bg-light {
+      background: radial-gradient(circle at 50% 42%, #ffe4e6 0%, #fecdd3 70%, #fda4af 100%);
+    }
+
+    body.state-deal.bg-dark,
+    body.state-deal.bg-space {
+      background: radial-gradient(circle at 50% 42%, #0c2e3e 0%, #091526 58%, #030712 100%);
+    }
+
+    /* Панель управления (стекломорфизм) */
+    .control-panel {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    body:not(.bg-light) .control-panel {
+      background: rgba(12, 10, 24, 0.76);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    body.bg-light .control-panel {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
+    }
+
+    .btn-chip {
+      transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .btn-chip:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-chip:active {
+      transform: translateY(0) scale(0.96);
+    }
+
+    body:not(.bg-light) .btn-inactive {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    body:not(.bg-light) .btn-inactive:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    body.bg-light .btn-inactive {
+      background: rgba(15, 23, 42, 0.05);
+      color: #1e293b;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    body.bg-light .btn-inactive:hover {
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    /* Активные кнопки состояний */
+    .btn-active-idle {
+      background: linear-gradient(135deg, #22d3ee, #0284c7);
+      color: #020617;
+      border: 1px solid #67e8f9;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+    }
+    .btn-active-smirk {
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      color: #0f172a;
+      border: 1px solid #fde68a;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+    }
+    .btn-active-deal {
+      background: linear-gradient(135deg, #2dd4bf, #6366f1);
+      color: #ffffff;
+      border: 1px solid #99f6e4;
+      box-shadow: 0 0 20px rgba(45, 212, 191, 0.55);
+    }
+    .btn-active-pout {
+      background: linear-gradient(135deg, #8b5cf6, #4c1d95);
+      color: #f5f3ff;
+      border: 1px solid #c4b5fd;
+      box-shadow: 0 0 16px rgba(139, 92, 246, 0.4);
+    }
+    .btn-active-angry {
+      background: linear-gradient(135deg, #f43f5e, #9f1239);
+      color: #ffffff;
+      border: 1px solid #fda4af;
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.55);
+    }
+    .btn-active-sleep {
+      background: linear-gradient(135deg, #334155, #1e293b);
+      color: #cbd5e1;
+      border: 1px solid #64748b;
+      box-shadow: 0 0 14px rgba(100, 116, 139, 0.35);
+    }
+
+    /* Кастомный слайдер */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    body:not(.bg-light) input[type="range"] {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    body.bg-light input[type="range"] {
+      background: rgba(15, 23, 42, 0.15);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+    }
+
+    /* Канвас частиц */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Глитч-эффект в режиме злости */
+    .glitch-active #apex-svg {
+      filter: drop-shadow(-3px 0 0 rgba(244, 63, 94, 0.75)) drop-shadow(3px 0 0 rgba(34, 211, 238, 0.45));
+    }
+
+    #apex-click-zone {
+      cursor: pointer;
+    }
+
+    /* Всплывающий статус-тост */
+    #poke-toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-dark min-h-screen flex flex-col items-center justify-between">
+
+  <!-- Фоновые звёзды и частицы -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Заголовок и статус -->
+  <header class="relative z-10 w-full max-w-4xl px-4 pt-3 sm:pt-4 flex items-center justify-between pointer-events-none">
+    <div class="flex items-center gap-2.5">
+      <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></span>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wider uppercase opacity-95">Апекс</h1>
+        <p id="status-label" class="text-[11px] opacity-65 -mt-0.5">Наблюдает с лёгкой иронией</p>
+      </div>
+    </div>
+    <div id="poke-toast" class="opacity-0 -translate-y-1 px-3 py-1 rounded-full text-xs font-medium bg-violet-500/20 border border-violet-400/40 text-violet-200 backdrop-blur-md">
+      Эй, осторожнее!
+    </div>
+  </header>
+
+  <!-- Сцена -->
+  <main id="stage" class="relative z-10 w-full flex-1 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+    <!-- Фоновое свечение -->
+    <div id="ambient-glow"
+         class="absolute rounded-full pointer-events-none transition-all duration-500"
+         style="width: min(76vw, 480px); height: min(76vw, 480px); background: radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(124, 58, 237, 0.12) 45%, rgba(0, 0, 0, 0) 72%); filter: blur(24px);">
+    </div>
+
+    <!-- Векторная SVG-модель Апекса -->
+    <svg id="apex-svg"
+         viewBox="0 0 600 600"
+         class="relative w-full max-w-[440px] sm:max-w-[520px] h-auto max-h-[64vh] sm:max-h-[70vh] overflow-visible"
+         xmlns="http://www.w3.org/2000/svg"
+         aria-label="Апекс — мистический дух">
+      <defs>
+        <!-- Градиенты граней обсидианового октаэдра -->
+        <linearGradient id="facet-top-left" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3b2f63" />
+          <stop offset="55%" stop-color="#1e1b33" />
+          <stop offset="100%" stop-color="#100e1f" />
+        </linearGradient>
+
+        <linearGradient id="facet-top-right" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#283556" />
+          <stop offset="50%" stop-color="#17162b" />
+          <stop offset="100%" stop-color="#0b0a16" />
+        </linearGradient>
+
+        <linearGradient id="facet-bottom-left" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#161426" />
+          <stop offset="100%" stop-color="#090812" />
+        </linearGradient>
+
+        <linearGradient id="facet-bottom-right" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1e1736" />
+          <stop offset="100%" stop-color="#080610" />
+        </linearGradient>
+
+        <!-- Красные градиенты для режима злости -->
+        <linearGradient id="facet-angry-l" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#5c1324" />
+          <stop offset="100%" stop-color="#1d050c" />
+        </linearGradient>
+        <linearGradient id="facet-angry-r" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#3f0a17" />
+          <stop offset="100%" stop-color="#120206" />
+        </linearGradient>
+
+        <!-- Янтарно-золотая радужка глаза -->
+        <radialGradient id="iris-grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fffbeb" />
+          <stop offset="32%" stop-color="#fbbf24" />
+          <stop offset="72%" stop-color="#d97706" />
+          <stop offset="100%" stop-color="#78350f" />
+        </radialGradient>
+
+        <radialGradient id="iris-deal" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ecfeff" />
+          <stop offset="38%" stop-color="#22d3ee" />
+          <stop offset="75%" stop-color="#0284c7" />
+          <stop offset="100%" stop-color="#1e1b4b" />
+        </radialGradient>
+
+        <radialGradient id="iris-angry" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff1f2" />
+          <stop offset="35%" stop-color="#fb7185" />
+          <stop offset="72%" stop-color="#e11d48" />
+          <stop offset="100%" stop-color="#4c0519" />
+        </radialGradient>
+
+        <!-- Фильтры свечения -->
+        <filter id="glow-cyan" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="glow-gold" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="4" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="glow-strong" x="-70%" y="-70%" width="240%" height="240%">
+          <feGaussianBlur stdDeviation="9" result="b1" />
+          <feGaussianBlur stdDeviation="3" result="b2" />
+          <feMerge>
+            <feMergeNode in="b1" />
+            <feMergeNode in="b2" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Маска глаза -->
+        <clipPath id="eye-clip">
+          <path d="M 228,288 Q 300,228 372,288 Q 300,348 228,288 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- Тень левитации на полу -->
+      <ellipse id="ground-shadow" cx="300" cy="542" rx="92" ry="13" fill="rgba(0,0,0,0.34)" />
+
+      <!-- Магический круг рун за спиной (усиливается в режиме Сделка) -->
+      <g id="back-circle" transform="translate(300, 300)" opacity="0.22">
+        <circle r="196" fill="none" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="10 8" />
+        <circle r="172" fill="none" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 11" />
+        <polygon points="0,-172 149,86 -149,86" fill="none" stroke="#22d3ee" stroke-width="0.9" opacity="0.65" />
+        <polygon points="0,172 149,-86 -149,-86" fill="none" stroke="#fbbf24" stroke-width="0.9" opacity="0.65" />
+        <text x="0" y="-182" text-anchor="middle" fill="#67e8f9" font-size="14">◇</text>
+        <text x="0" y="192" text-anchor="middle" fill="#67e8f9" font-size="14">◇</text>
+        <text x="-184" y="5" text-anchor="middle" fill="#fcd34d" font-size="14">✦</text>
+        <text x="184" y="5" text-anchor="middle" fill="#fcd34d" font-size="14">✦</text>
+      </g>
+
+      <!-- Главная группа персонажа -->
+      <g id="apex-root">
+
+        <!-- Голографическая корона / рунический нимб -->
+        <g id="crown-group">
+          <g transform="translate(300, 128)">
+            <!-- Наклонный эллиптический обруч -->
+            <ellipse cx="0" cy="0" rx="68" ry="18" fill="none" stroke="#fbbf24" stroke-width="2.2" filter="url(#glow-gold)" />
+            <ellipse cx="0" cy="-6" rx="52" ry="12" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="12 6" filter="url(#glow-cyan)" />
+            <!-- Геометрические лучи короны -->
+            <polygon points="-44,-4 -36,-32 -22,-10" fill="none" stroke="#fcd34d" stroke-width="1.8" stroke-linejoin="round" />
+            <polygon points="-14,-12 0,-54 14,-12" fill="rgba(251, 191, 36, 0.16)" stroke="#fbbf24" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow-gold)" />
+            <polygon points="22,-10 36,-32 44,-4" fill="none" stroke="#fcd34d" stroke-width="1.8" stroke-linejoin="round" />
+            <!-- Центральный парящий кристаллик в короне -->
+            <polygon points="0,-68 7,-56 0,-44 -7,-56" fill="#22d3ee" filter="url(#glow-cyan)" />
+            <!-- Орбитальные искорки (обновляются в JS) -->
+            <circle id="crown-orb-1" r="4" fill="#67e8f9" filter="url(#glow-cyan)" />
+            <circle id="crown-orb-2" r="3" fill="#fde68a" filter="url(#glow-gold)" />
+          </g>
+        </g>
+
+        <!-- Кликабельное тело: обсидиановый октаэдр -->
+        <g id="apex-click-zone">
+          <!-- Внешняя аура контура -->
+          <polygon id="body-outline-glow"
+                   points="300,152 442,292 300,492 158,292"
+                   fill="none"
+                   stroke="#22d3ee"
+                   stroke-width="2.5"
+                   opacity="0.6"
+                   filter="url(#glow-cyan)" />
+
+          <!-- Левая верхняя грань -->
+          <polygon id="facet-tl" points="300,152 158,292 300,296" fill="url(#facet-top-left)" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.55" />
+          <!-- Правая верхняя грань -->
+          <polygon id="facet-tr" points="300,152 442,292 300,296" fill="url(#facet-top-right)" stroke="#22d3ee" stroke-width="1.2" stroke-opacity="0.5" />
+          <!-- Левая нижняя грань -->
+          <polygon id="facet-bl" points="158,292 300,492 300,296" fill="url(#facet-bottom-left)" stroke="#6366f1" stroke-width="1.1" stroke-opacity="0.45" />
+          <!-- Правая нижняя грань -->
+          <polygon id="facet-br" points="442,292 300,492 300,296" fill="url(#facet-bottom-right)" stroke="#fbbf24" stroke-width="1.1" stroke-opacity="0.4" />
+
+          <!-- Внутренние декоративные руны и линии (параллакс) -->
+          <g id="inner-runes" opacity="0.82">
+            <!-- Золотой ромб-обрамление -->
+            <polygon points="300,178 410,290 300,458 190,290" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-opacity="0.5" />
+            <!-- Вертикальная ось энергии -->
+            <line x1="300" y1="158" x2="300" y2="230" stroke="#22d3ee" stroke-width="1.6" stroke-opacity="0.7" />
+            <line x1="300" y1="354" x2="300" y2="478" stroke="#22d3ee" stroke-width="1.6" stroke-opacity="0.7" />
+            <!-- Рунические отметки внизу -->
+            <polygon points="300,378 318,408 300,438 282,408" fill="rgba(34,211,238,0.12)" stroke="#22d3ee" stroke-width="1.3" />
+            <circle cx="300" cy="408" r="3.5" fill="#fbbf24" />
+            <!-- Боковые засечки -->
+            <line x1="176" y1="292" x2="212" y2="292" stroke="#67e8f9" stroke-width="1.4" stroke-opacity="0.6" />
+            <line x1="388" y1="292" x2="424" y2="292" stroke="#67e8f9" stroke-width="1.4" stroke-opacity="0.6" />
+          </g>
+
+          <!-- Многослойный магический глаз / ядро -->
+          <g id="eye-group">
+            <!-- Тонкая энергетическая оправа вокруг глаза -->
+            <path id="eye-frame-outer"
+                  d="M 218,288 Q 300,218 382,288 Q 300,358 218,288 Z"
+                  fill="none"
+                  stroke="#fbbf24"
+                  stroke-width="1.4"
+                  stroke-opacity="0.65" />
+
+            <!-- Тёмная глубина глазницы -->
+            <path d="M 228,288 Q 300,228 372,288 Q 300,348 228,288 Z"
+                  fill="#0b0914"
+                  stroke="#22d3ee"
+                  stroke-width="2" />
+
+            <!-- Маскированное содержимое глаза -->
+            <g clip-path="url(#eye-clip)">
+              <!-- Радужка и зрачок -->
+              <g id="pupil-group" transform="translate(300, 288)">
+                <circle id="eye-iris" r="36" fill="url(#iris-grad)" filter="url(#glow-gold)" />
+                <circle r="30" fill="none" stroke="#fffbeb" stroke-width="0.9" stroke-opacity="0.55" stroke-dasharray="4 4" />
+                <!-- Вертикальный пульсирующий зрачок -->
+                <path id="pupil-slit" d="M 0,-28 Q 9,0 0,28 Q -9,0 0,-28 Z" fill="#090710" />
+                <!-- Блики -->
+                <circle cx="-11" cy="-12" r="5" fill="#ffffff" opacity="0.9" />
+                <circle cx="10" cy="11" r="2.2" fill="#ffffff" opacity="0.7" />
+              </g>
+
+              <!-- Энергетические веки (верхнее и нижнее) -->
+              <rect id="eyelid-top" x="215" y="170" width="170" height="118" fill="#151226" stroke="#22d3ee" stroke-width="2" transform="translate(0, -118)" />
+              <rect id="eyelid-bottom" x="215" y="288" width="170" height="118" fill="#151226" stroke="#22d3ee" stroke-width="2" transform="translate(0, 118)" />
+            </g>
+
+            <!-- Контур глаза поверх век -->
+            <path id="eye-border"
+                  d="M 228,288 Q 300,228 372,288 Q 300,348 228,288 Z"
+                  fill="none"
+                  stroke="#67e8f9"
+                  stroke-width="2.2" />
+
+            <!-- Выразительная «бровь»-луч над глазом (для злости / усмешки / обиды) -->
+            <path id="brow-line"
+                  d="M 232,250 Q 300,234 368,250"
+                  fill="none"
+                  stroke="#fbbf24"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  opacity="0" />
+          </g>
+        </g>
+
+        <!-- Отделённые энергетические кисти-манипуляторы -->
+        <g id="hands-group">
+          <!-- Левый манипулятор -->
+          <g id="hand-left" transform="translate(106, 316)">
+            <circle cx="0" cy="0" r="24" fill="rgba(34,211,238,0.08)" />
+            <!-- Основной кристалл ладони -->
+            <polygon points="-24,0 -4,-20 22,-4 10,20 -18,16" fill="#16142a" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round" filter="url(#glow-cyan)" />
+            <!-- Осколки-пальцы -->
+            <polygon points="10,-22 26,-34 18,-10" fill="#fbbf24" opacity="0.9" />
+            <polygon points="24,-10 42,-16 28,2" fill="#22d3ee" opacity="0.9" />
+            <polygon points="20,8 38,14 20,22" fill="#22d3ee" opacity="0.75" />
+            <!-- Ядро ладони -->
+            <circle cx="-2" cy="1" r="4.5" fill="#fbbf24" />
+          </g>
+
+          <!-- Правый манипулятор -->
+          <g id="hand-right" transform="translate(494, 316)">
+            <circle cx="0" cy="0" r="24" fill="rgba(34,211,238,0.08)" />
+            <!-- Основной кристалл ладони -->
+            <polygon points="24,0 4,-20 -22,-4 -10,20 18,16" fill="#16142a" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round" filter="url(#glow-cyan)" />
+            <!-- Осколки-пальцы -->
+            <polygon points="-10,-22 -26,-34 -18,-10" fill="#fbbf24" opacity="0.9" />
+            <polygon points="-24,-10 -42,-16 -28,2" fill="#22d3ee" opacity="0.9" />
+            <polygon points="-20,8 -38,14 -20,22" fill="#22d3ee" opacity="0.75" />
+            <!-- Ядро ладони -->
+            <circle cx="2" cy="1" r="4.5" fill="#fbbf24" />
+          </g>
+        </g>
+
+        <!-- Энергетические осколки, левитирующие вокруг -->
+        <g id="orbit-shards">
+          <polygon id="shard-1" points="0,-9 5,0 0,9 -5,0" fill="#67e8f9" filter="url(#glow-cyan)" />
+          <polygon id="shard-2" points="0,-7 4,0 0,7 -4,0" fill="#fcd34d" filter="url(#glow-gold)" />
+          <polygon id="shard-3" points="0,-6 3.5,0 0,6 -3.5,0" fill="#a78bfa" />
+        </g>
+
+        <!-- Частицы сна «Zzz» -->
+        <g id="sleep-zzz" opacity="0" fill="#94a3b8" font-weight="700" font-family="Inter, sans-serif">
+          <text id="z1" x="372" y="210" font-size="18">Z</text>
+          <text id="z2" x="394" y="182" font-size="24">Z</text>
+          <text id="z3" x="422" y="150" font-size="16">z</text>
+        </g>
+
+        <!-- Энергетические вспышки режима «Сделка» -->
+        <g id="deal-sparks" opacity="0" filter="url(#glow-strong)"></g>
+
+      </g>
+    </svg>
+  </main>
+
+  <!-- Панель управления на русском языке -->
+  <footer class="relative z-20 w-full max-w-4xl px-3 pb-3 sm:pb-5">
+    <div class="control-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3">
+
+      <!-- Ряд 1: Эмоции / режимы -->
+      <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:justify-center">
+        <button data-state="idle" class="btn-chip btn-active-idle whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Обычный
+        </button>
+        <button data-state="smirk" class="btn-chip btn-inactive whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Усмешка
+        </button>
+        <button data-state="deal" class="btn-chip btn-inactive whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Сделка ✦
+        </button>
+        <button data-state="pout" class="btn-chip btn-inactive whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Обида
+        </button>
+        <button data-state="angry" class="btn-chip btn-inactive whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Злость
+        </button>
+        <button data-state="sleep" class="btn-chip btn-inactive whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          Сон
+        </button>
+      </div>
+
+      <!-- Ряд 2: Кнопки действий -->
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <button id="btn-blink" class="btn-chip btn-inactive px-3 py-1.5 rounded-lg text-xs font-medium">
+          Моргнуть
+        </button>
+        <button id="btn-wink" class="btn-chip btn-inactive px-3 py-1.5 rounded-lg text-xs font-medium">
+          Подмигнуть
+        </button>
+        <button id="btn-wave" class="btn-chip btn-inactive px-3 py-1.5 rounded-lg text-xs font-medium">
+          Помахать
+        </button>
+      </div>
+
+      <!-- Ряд 3: Настройки -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10 text-xs sm:text-sm">
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input id="toggle-track" type="checkbox" checked class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+          <span class="font-medium opacity-90">Следить за курсором</span>
+        </label>
+
+        <div class="flex items-center gap-2 flex-1 min-w-[150px] max-w-[230px]">
+          <span class="opacity-75 whitespace-nowrap">Скорость:</span>
+          <input id="speed-slider" type="range" min="0.3" max="2.5" step="0.1" value="1" class="w-full" />
+          <span id="speed-value" class="font-mono text-xs w-8 text-right opacity-90">1.0×</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button data-bg="dark" class="bg-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border border-cyan-400/60 bg-cyan-400/20">
+            Тёмный
+          </button>
+          <button data-bg="space" class="bg-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border border-transparent opacity-70 hover:opacity-100">
+            Космос
+          </button>
+          <button data-bg="light" class="bg-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border border-transparent opacity-70 hover:opacity-100">
+            Светлый
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- DOM ---
+      const body = document.body;
+      const svg = document.getElementById('apex-svg');
+      const apexRoot = document.getElementById('apex-root');
+      const apexClickZone = document.getElementById('apex-click-zone');
+      const crownGroup = document.getElementById('crown-group');
+      const crownOrb1 = document.getElementById('crown-orb-1');
+      const crownOrb2 = document.getElementById('crown-orb-2');
+      const backCircle = document.getElementById('back-circle');
+      const innerRunes = document.getElementById('inner-runes');
+      const groundShadow = document.getElementById('ground-shadow');
+      const ambientGlow = document.getElementById('ambient-glow');
+      const statusDot = document.getElementById('status-dot');
+      const statusLabel = document.getElementById('status-label');
+      const pokeToast = document.getElementById('poke-toast');
+
+      const facetTL = document.getElementById('facet-tl');
+      const facetTR = document.getElementById('facet-tr');
+      const facetBL = document.getElementById('facet-bl');
+      const facetBR = document.getElementById('facet-br');
+      const bodyOutlineGlow = document.getElementById('body-outline-glow');
+
+      const eyeIris = document.getElementById('eye-iris');
+      const eyeBorder = document.getElementById('eye-border');
+      const pupilGroup = document.getElementById('pupil-group');
+      const pupilSlit = document.getElementById('pupil-slit');
+      const eyelidTop = document.getElementById('eyelid-top');
+      const eyelidBottom = document.getElementById('eyelid-bottom');
+      const browLine = document.getElementById('brow-line');
+
+      const handLeft = document.getElementById('hand-left');
+      const handRight = document.getElementById('hand-right');
+      const shard1 = document.getElementById('shard-1');
+      const shard2 = document.getElementById('shard-2');
+      const shard3 = document.getElementById('shard-3');
+      const sleepZzz = document.getElementById('sleep-zzz');
+      const z1 = document.getElementById('z1');
+      const z2 = document.getElementById('z2');
+      const z3 = document.getElementById('z3');
+      const dealSparks = document.getElementById('deal-sparks');
+
+      const stateButtons = document.querySelectorAll('[data-state]');
+      const bgButtons = document.querySelectorAll('[data-bg]');
+      const btnBlink = document.getElementById('btn-blink');
+      const btnWink = document.getElementById('btn-wink');
+      const btnWave = document.getElementById('btn-wave');
+      const toggleTrack = document.getElementById('toggle-track');
+      const speedSlider = document.getElementById('speed-slider');
+      const speedValue = document.getElementById('speed-value');
+
+      // --- Состояние ---
+      const stateMeta = {
+        idle:  { label: 'Наблюдает с лёгкой иронией', dot: 'bg-cyan-400 shadow-[0_0_10px_#22d3ee]' },
+        smirk: { label: 'Довольно усмехается', dot: 'bg-amber-400 shadow-[0_0_10px_#fbbf24]' },
+        deal:  { label: 'Готов заключить сделку', dot: 'bg-teal-400 shadow-[0_0_12px_#2dd4bf]' },
+        pout:  { label: 'Обиделся и отвернулся', dot: 'bg-violet-400 shadow-[0_0_10px_#8b5cf6]' },
+        angry: { label: 'Ярость и сбой реальности', dot: 'bg-rose-500 shadow-[0_0_12px_#f43f5e]' },
+        sleep: { label: 'Дремлет в тишине эфира', dot: 'bg-slate-400 shadow-[0_0_8px_#94a3b8]' }
+      };
+
+      let currentState = 'idle';
+      let currentBg = 'dark';
+      let animSpeed = 1.0;
+      let trackCursor = true;
+
+      // Курсор и параллакс
+      let targetX = 0; // -1..1
+      let targetY = 0; // -1..1
+      let smoothX = 0;
+      let smoothY = 0;
+
+      // Моргание и подмигивание
+      let isBlinking = false;
+      let blinkTimer = 0;
+      let nextBlinkDelay = 3.0 + Math.random() * 3.0;
+      let winkTimer = 0;
+      let isWinking = false;
+      let waveTimer = 0;
+
+      // Реакция на тычки (клики по кристаллу)
+      let pokeCount = 0;
+      let lastPokeTime = 0;
+      let autoRevertTimer = null;
+      let toastTimeout = null;
+      const pokePhrases = [
+        'Эй, осторожнее с гранями!',
+        'Не тыкай в высшую геометрию.',
+        'Ещё раз — и я обижусь.',
+        'Хватит! Я тебе не игрушка.'
+      ];
+
+      // Создание искр для режима «Сделка»
+      const sparkItems = [];
+      for (let i = 0; i < 10; i++) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('stroke', i % 2 === 0 ? '#67e8f9' : '#fde68a');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-linecap', 'round');
+        dealSparks.appendChild(line);
+        sparkItems.push({ el: line, angle: (Math.PI * 2 * i) / 10, phase: Math.random() * Math.PI * 2 });
+      }
+
+      // --- Фоновые частицы (Canvas) ---
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let bgParticles = [];
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function initBgParticles() {
+        bgParticles = [];
+        const count = Math.min(60, Math.floor((window.innerWidth * window.innerHeight) / 18000));
+        for (let i = 0; i < count; i++) {
+          bgParticles.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            r: 0.8 + Math.random() * 2.1,
+            vy: -0.15 - Math.random() * 0.4,
+            vx: (Math.random() - 0.5) * 0.2,
+            phase: Math.random() * Math.PI * 2,
+            gold: Math.random() > 0.6
+          });
+        }
+      }
+
+      function drawBgParticles(t) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (currentBg === 'light' && currentState !== 'deal' && currentState !== 'angry') return;
+
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          p.y += p.vy * animSpeed * (currentState === 'sleep' ? 0.35 : 1);
+          p.x += p.vx * animSpeed;
+          if (p.y < -10) {
+            p.y = canvas.height + 10;
+            p.x = Math.random() * canvas.width;
+          }
+          const alpha = 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2 + p.phase));
+          let rgb = p.gold ? '251,191,36' : '34,211,238';
+          if (currentState === 'angry') rgb = '244,63,94';
+          if (currentState === 'pout') rgb = '167,139,250';
+          if (currentState === 'sleep') rgb = '148,163,184';
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(2)})`;
+          ctx.fill();
+        }
+      }
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        initBgParticles();
+      });
+      resizeCanvas();
+      initBgParticles();
+
+      // --- Обработка курсора и тача ---
+      function handlePointer(clientX, clientY) {
+        if (!trackCursor) return;
+        const rect = svg.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.48;
+        const maxR = Math.max(rect.width, rect.height) * 0.5;
+        targetX = Math.max(-1, Math.min(1, (clientX - cx) / Math.max(1, maxR)));
+        targetY = Math.max(-1, Math.min(1, (clientY - cy) / Math.max(1, maxR)));
+      }
+
+      window.addEventListener('mousemove', (e) => handlePointer(e.clientX, e.clientY));
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) handlePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('mouseleave', () => { targetX = 0; targetY = 0; });
+
+      // --- Переключение состояний ---
+      function showToast(msg) {
+        pokeToast.textContent = msg;
+        pokeToast.style.opacity = '1';
+        pokeToast.style.transform = 'translateY(0)';
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          pokeToast.style.opacity = '0';
+          pokeToast.style.transform = 'translateY(-4px)';
+        }, 1800);
+      }
+
+      function setState(state) {
+        currentState = state;
+        clearTimeout(autoRevertTimer);
+
+        stateButtons.forEach((btn) => {
+          btn.className = 'btn-chip whitespace-nowrap px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold ' +
+            (btn.dataset.state === state ? `btn-active-${state}` : 'btn-inactive');
+        });
+
+        statusDot.className = `w-2.5 h-2.5 rounded-full ${stateMeta[state].dot}`;
+        statusLabel.textContent = stateMeta[state].label;
+
+        body.classList.remove('state-angry', 'state-deal', 'glitch-active');
+        if (state === 'angry') body.classList.add('state-angry', 'glitch-active');
+        if (state === 'deal') body.classList.add('state-deal');
+
+        // Палитра граней и глаза
+        if (state === 'angry') {
+          facetTL.setAttribute('fill', 'url(#facet-angry-l)');
+          facetTR.setAttribute('fill', 'url(#facet-angry-r)');
+          bodyOutlineGlow.setAttribute('stroke', '#f43f5e');
+          eyeIris.setAttribute('fill', 'url(#iris-angry)');
+          eyeBorder.setAttribute('stroke', '#fb7185');
+          browLine.setAttribute('d', 'M 230,236 L 292,262 L 308,262 L 370,236');
+          browLine.setAttribute('stroke', '#f43f5e');
+          browLine.setAttribute('opacity', '1');
+          ambientGlow.style.background = 'radial-gradient(circle, rgba(244, 63, 94, 0.36) 0%, rgba(159, 18, 57, 0.16) 45%, rgba(0,0,0,0) 72%)';
+        } else if (state === 'deal') {
+          facetTL.setAttribute('fill', 'url(#facet-top-left)');
+          facetTR.setAttribute('fill', 'url(#facet-top-right)');
+          bodyOutlineGlow.setAttribute('stroke', '#2dd4bf');
+          eyeIris.setAttribute('fill', 'url(#iris-deal)');
+          eyeBorder.setAttribute('stroke', '#5eead4');
+          browLine.setAttribute('opacity', '0');
+          ambientGlow.style.background = 'radial-gradient(circle, rgba(45, 212, 191, 0.35) 0%, rgba(99, 102, 241, 0.18) 45%, rgba(0,0,0,0) 72%)';
+        } else if (state === 'pout') {
+          facetTL.setAttribute('fill', 'url(#facet-top-left)');
+          facetTR.setAttribute('fill', 'url(#facet-top-right)');
+          bodyOutlineGlow.setAttribute('stroke', '#8b5cf6');
+          eyeIris.setAttribute('fill', 'url(#iris-grad)');
+          eyeBorder.setAttribute('stroke', '#a78bfa');
+          browLine.setAttribute('d', 'M 232,256 Q 270,242 300,256 Q 330,242 368,256');
+          browLine.setAttribute('stroke', '#c4b5fd');
+          browLine.setAttribute('opacity', '0.9');
+          ambientGlow.style.background = 'radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, rgba(0,0,0,0) 70%)';
+        } else if (state === 'smirk') {
+          facetTL.setAttribute('fill', 'url(#facet-top-left)');
+          facetTR.setAttribute('fill', 'url(#facet-top-right)');
+          bodyOutlineGlow.setAttribute('stroke', '#fbbf24');
+          eyeIris.setAttribute('fill', 'url(#iris-grad)');
+          eyeBorder.setAttribute('stroke', '#fcd34d');
+          browLine.setAttribute('d', 'M 234,254 Q 290,236 370,244');
+          browLine.setAttribute('stroke', '#fbbf24');
+          browLine.setAttribute('opacity', '0.95');
+          ambientGlow.style.background = 'radial-gradient(circle, rgba(251, 191, 36, 0.24) 0%, rgba(34,211,238,0.12) 50%, rgba(0,0,0,0) 72%)';
+          triggerWink();
+        } else {
+          facetTL.setAttribute('fill', 'url(#facet-top-left)');
+          facetTR.setAttribute('fill', 'url(#facet-top-right)');
+          bodyOutlineGlow.setAttribute('stroke', '#22d3ee');
+          eyeIris.setAttribute('fill', 'url(#iris-grad)');
+          eyeBorder.setAttribute('stroke', '#67e8f9');
+          browLine.setAttribute('opacity', '0');
+          ambientGlow.style.background = state === 'sleep'
+            ? 'radial-gradient(circle, rgba(100, 116, 139, 0.16) 0%, rgba(0,0,0,0) 70%)'
+            : 'radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(124, 58, 237, 0.12) 45%, rgba(0,0,0,0) 72%)';
+        }
+
+        dealSparks.setAttribute('opacity', state === 'deal' ? '1' : '0');
+        sleepZzz.setAttribute('opacity', state === 'sleep' ? '1' : '0');
+      }
+
+      function triggerBlink() {
+        if (currentState === 'sleep') return;
+        isBlinking = true;
+        blinkTimer = 0;
+      }
+
+      function triggerWink() {
+        if (currentState === 'sleep') return;
+        isWinking = true;
+        winkTimer = 0;
+      }
+
+      function triggerWave() {
+        waveTimer = 1.8;
+        showToast('Привет из междумирья ✦');
+      }
+
+      // Реакция на клики (тычки) по Апексу
+      apexClickZone.addEventListener('click', () => {
+        const now = performance.now();
+        if (now - lastPokeTime < 2200) {
+          pokeCount++;
+        } else {
+          pokeCount = 1;
+        }
+        lastPokeTime = now;
+
+        if (currentState === 'sleep') {
+          setState('idle');
+          showToast('Мм? Я не спал...');
+          return;
+        }
+
+        if (pokeCount >= 3) {
+          setState('pout');
+          showToast(pokePhrases[Math.min(pokeCount - 1, pokePhrases.length - 1)]);
+          autoRevertTimer = setTimeout(() => {
+            if (currentState === 'pout') setState('idle');
+          }, 3400);
+        } else {
+          triggerBlink();
+          showToast(pokePhrases[pokeCount - 1]);
+        }
+      });
+
+      // Кнопки интерфейса
+      stateButtons.forEach((btn) => btn.addEventListener('click', () => setState(btn.dataset.state)));
+      btnBlink.addEventListener('click', triggerBlink);
+      btnWink.addEventListener('click', triggerWink);
+      btnWave.addEventListener('click', triggerWave);
+
+      toggleTrack.addEventListener('change', (e) => {
+        trackCursor = e.target.checked;
+        if (!trackCursor) { targetX = 0; targetY = 0; }
+      });
+
+      speedSlider.addEventListener('input', (e) => {
+        animSpeed = parseFloat(e.target.value);
+        speedValue.textContent = animSpeed.toFixed(1) + '×';
+      });
+
+      bgButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentBg = btn.dataset.bg;
+          body.classList.remove('bg-dark', 'bg-space', 'bg-light');
+          body.classList.add(`bg-${currentBg}`);
+          bgButtons.forEach((b) => {
+            b.className = b === btn
+              ? 'bg-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border border-cyan-400/60 bg-cyan-400/20'
+              : 'bg-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border border-transparent opacity-70 hover:opacity-100';
+          });
+        });
+      });
+
+      // --- Главный цикл 60 FPS ---
+      let time = 0;
+      let lastTime = performance.now();
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        time += dt * animSpeed;
+
+        // Плавное слежение
+        smoothX += (targetX - smoothX) * Math.min(1, dt * 8);
+        smoothY += (targetY - smoothY) * Math.min(1, dt * 8);
+
+        // Моргание и подмигивание
+        let topLid = 0;    // 0 = открыто, 1 = закрыто
+        let bottomLid = 0;
+
+        if (currentState === 'sleep') {
+          topLid = 0.92;
+          bottomLid = 0.92;
+        } else {
+          if (!isBlinking && !isWinking) {
+            blinkTimer += dt;
+            if (blinkTimer > nextBlinkDelay) {
+              triggerBlink();
+              nextBlinkDelay = 2.8 + Math.random() * 3.5;
+            }
+          }
+          if (isBlinking) {
+            blinkTimer += dt * 10;
+            const p = Math.sin(blinkTimer * 2);
+            topLid = Math.max(0, p);
+            bottomLid = Math.max(0, p);
+            if (blinkTimer * 2 >= Math.PI) {
+              isBlinking = false;
+              blinkTimer = 0;
+            }
+          } else if (isWinking) {
+            winkTimer += dt * 5.2;
+            const p = Math.sin(winkTimer * 2);
+            topLid = Math.max(0, p * 0.92);
+            bottomLid = Math.max(0, p * 0.55);
+            if (winkTimer * 2 >= Math.PI) {
+              isWinking = false;
+              winkTimer = 0;
+            }
+          } else if (currentState === 'smirk') {
+            bottomLid = 0.22;
+            topLid = 0.12;
+          } else if (currentState === 'pout') {
+            topLid = 0.28;
+            bottomLid = 0.15;
+          } else if (currentState === 'angry') {
+            topLid = 0.18;
+          }
+        }
+
+        eyelidTop.setAttribute('transform', `translate(0, ${(-118 + topLid * 118).toFixed(1)})`);
+        eyelidBottom.setAttribute('transform', `translate(0, ${(118 - bottomLid * 118).toFixed(1)})`);
+
+        // Движение тела и короны
+        let rootX = smoothX * 8;
+        let rootY = Math.sin(time * 2.0) * 14 + smoothY * 6;
+        let rootRot = smoothX * 4.5 + Math.sin(time * 1.2) * 1.8;
+        let crownY = Math.sin(time * 2.0 - 0.6) * 8;
+        let crownRot = Math.sin(time * 1.5) * 4 - smoothX * 3;
+
+        let pupilOffsetX = smoothX * 26;
+        let pupilOffsetY = smoothY * 14;
+        let pupilScaleX = 1;
+        let pupilScaleY = 1;
+
+        let handLX = 106 + smoothX * 5;
+        let handLY = 316 + Math.sin(time * 2.3) * 11;
+        let handRX = 494 + smoothX * 5;
+        let handRY = 316 + Math.sin(time * 2.3 + 1.0) * 11;
+        let handLRot = Math.sin(time * 1.8) * 10;
+        let handRRot = -Math.sin(time * 1.8 + 0.8) * 10;
+
+        let backCircleSpeed = 12;
+        let backCircleOpacity = 0.22;
+
+        if (currentState === 'smirk') {
+          rootRot = 4 + Math.sin(time * 2.4) * 3;
+          handRY = 278 + Math.sin(time * 3) * 8;
+          handRRot = -18 + Math.sin(time * 3) * 8;
+        } else if (currentState === 'deal') {
+          rootY = Math.sin(time * 3.0) * 16;
+          backCircleSpeed = 52;
+          backCircleOpacity = 0.72;
+          handLX = 126;
+          handLY = 266 + Math.sin(time * 3.5) * 8;
+          handRX = 474;
+          handRY = 266 + Math.cos(time * 3.5) * 8;
+          handLRot = -24;
+          handRRot = 24;
+          pupilScaleX = 1.2;
+          pupilScaleY = 1.1;
+
+          // Вспышки энергии
+          sparkItems.forEach((s) => {
+            const pulse = 0.5 + 0.5 * Math.sin(time * 9 + s.phase);
+            const r1 = 125 + pulse * 14;
+            const r2 = 165 + pulse * 42;
+            const ang = s.angle + time * 1.4;
+            s.el.setAttribute('x1', (300 + Math.cos(ang) * r1).toFixed(1));
+            s.el.setAttribute('y1', (300 + Math.sin(ang) * r1).toFixed(1));
+            s.el.setAttribute('x2', (300 + Math.cos(ang) * r2).toFixed(1));
+            s.el.setAttribute('y2', (300 + Math.sin(ang) * r2).toFixed(1));
+            s.el.setAttribute('opacity', (0.35 + pulse * 0.65).toFixed(2));
+          });
+        } else if (currentState === 'pout') {
+          rootX = -18;
+          rootRot = -9 + Math.sin(time * 1.5) * 1.5;
+          pupilOffsetX = -22;
+          pupilOffsetY = 6;
+          handLX = 132;
+          handLY = 352;
+          handRX = 468;
+          handRY = 352;
+          backCircleOpacity = 0.1;
+        } else if (currentState === 'angry') {
+          rootX += (Math.random() - 0.5) * 7;
+          rootY += (Math.random() - 0.5) * 6;
+          rootRot = (Math.random() - 0.5) * 3.5;
+          crownY = Math.sin(time * 12) * 5;
+          pupilScaleX = 0.52;
+          pupilScaleY = 1.18;
+          backCircleSpeed = -60;
+          backCircleOpacity = 0.5;
+          handLX = 112 + (Math.random() - 0.5) * 6;
+          handLY = 278 + (Math.random() - 0.5) * 6;
+          handRX = 488 + (Math.random() - 0.5) * 6;
+          handRY = 278 + (Math.random() - 0.5) * 6;
+        } else if (currentState === 'sleep') {
+          rootY = Math.sin(time * 0.9) * 9;
+          rootRot = Math.sin(time * 0.7) * 2;
+          crownY = Math.sin(time * 0.9 - 0.5) * 5;
+          handLY = 358 + Math.sin(time * 0.9) * 6;
+          handRY = 358 + Math.sin(time * 0.9) * 6;
+          backCircleSpeed = 3;
+          backCircleOpacity = 0.1;
+          const zFloat = (time * 14) % 40;
+          z1.setAttribute('y', (220 - zFloat).toFixed(1));
+          z2.setAttribute('y', (196 - ((time * 14 + 14) % 40)).toFixed(1));
+          z3.setAttribute('y', (172 - ((time * 14 + 28) % 40)).toFixed(1));
+        }
+
+        // Жест «Помахать»
+        if (waveTimer > 0) {
+          waveTimer = Math.max(0, waveTimer - dt);
+          const w = Math.sin(time * 11);
+          handRX = 482 + w * 22;
+          handRY = 205 + Math.abs(w) * 14;
+          handRRot = -25 + w * 28;
+        }
+
+        // Применение трансформаций
+        apexRoot.setAttribute('transform', `translate(${rootX.toFixed(1)}, ${rootY.toFixed(1)}) rotate(${rootRot.toFixed(2)}, 300, 310)`);
+        crownGroup.setAttribute('transform', `translate(0, ${crownY.toFixed(1)}) rotate(${crownRot.toFixed(2)}, 300, 128)`);
+        innerRunes.setAttribute('transform', `translate(${(smoothX * 5).toFixed(1)}, ${(smoothY * 4).toFixed(1)})`);
+
+        // Орбитальные искорки в короне
+        crownOrb1.setAttribute('cx', (Math.cos(time * 2.2) * 68).toFixed(1));
+        crownOrb1.setAttribute('cy', (Math.sin(time * 2.2) * 18).toFixed(1));
+        crownOrb2.setAttribute('cx', (Math.cos(time * 2.2 + Math.PI) * 52).toFixed(1));
+        crownOrb2.setAttribute('cy', (-6 + Math.sin(time * 2.2 + Math.PI) * 12).toFixed(1));
+
+        // Магический круг сзади
+        backCircle.setAttribute('transform', `translate(300, 300) rotate(${((time * backCircleSpeed) % 360).toFixed(2)})`);
+        backCircle.setAttribute('opacity', backCircleOpacity.toFixed(2));
+
+        // Зрачок и пульсация
+        const pulseSlit = 1 + Math.sin(time * 4) * 0.05;
+        pupilGroup.setAttribute('transform', `translate(${(300 + pupilOffsetX).toFixed(1)}, ${(288 + pupilOffsetY).toFixed(1)})`);
+        pupilSlit.setAttribute('transform', `scale(${(pupilScaleX * pulseSlit).toFixed(2)}, ${pupilScaleY.toFixed(2)})`);
+
+        // Руки-манипуляторы
+        handLeft.setAttribute('transform', `translate(${handLX.toFixed(1)}, ${handLY.toFixed(1)}) rotate(${handLRot.toFixed(1)})`);
+        handRight.setAttribute('transform', `translate(${handRX.toFixed(1)}, ${handRY.toFixed(1)}) rotate(${handRRot.toFixed(1)})`);
+
+        // Осколки на орбите
+        shard1.setAttribute('transform', `translate(${(300 + Math.cos(time * 1.1) * 165).toFixed(1)}, ${(310 + Math.sin(time * 1.1) * 46).toFixed(1)}) rotate(${(time * 50).toFixed(1)})`);
+        shard2.setAttribute('transform', `translate(${(300 + Math.cos(time * 1.1 + 2.2) * 145).toFixed(1)}, ${(340 + Math.sin(time * 1.1 + 2.2) * 54).toFixed(1)}) rotate(${(-time * 65).toFixed(1)})`);
+        shard3.setAttribute('transform', `translate(${(300 + Math.cos(time * 1.1 + 4.3) * 178).toFixed(1)}, ${(270 + Math.sin(time * 1.1 + 4.3) * 38).toFixed(1)}) rotate(${(time * 40).toFixed(1)})`);
+
+        // Тень левитации
+        const sScale = Math.max(0.68, 1 + rootY / 110);
+        groundShadow.setAttribute('rx', (92 * sScale).toFixed(1));
+        groundShadow.setAttribute('opacity', (0.34 * sScale).toFixed(2));
+
+        drawBgParticles(time);
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html><style>html,body{background:transparent!important;color-scheme:normal;overflow:hidden}body::before,body::after{display:none!important}body *{visibility:hidden}
+#apex-svg,#apex-svg *{visibility:visible}#apex-svg{position:fixed!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}</style>
+<script>addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data||{};if(d.state)document.querySelector(`[data-state="${d.state}"]`)?.click();if(d.wave)document.getElementById('btn-wave')?.click();
+if(d.look){const o={clientX:innerWidth/2+d.look[0],clientY:innerHeight/2+d.look[1],bubbles:true};document.dispatchEvent(new MouseEvent('mousemove',o))}});</script>

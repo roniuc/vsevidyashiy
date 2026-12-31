@@ -7,7 +7,7 @@ import aiohttp, aiosqlite
 import extras
 from aiohttp import web
 from aiogram.exceptions import TelegramRetryAfter
-from aiogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb
+from aiogram.types import LabeledPrice, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb
 
 AI_KEY = os.getenv("OPENROUTER_API_KEY", "")
 AI_MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
@@ -41,6 +41,7 @@ TEXT = {
 }
 # команда -> (сцена в MiniApp, подпись)
 SCENES = {
+    ".подарок": ("gift", "<i>тебе подарок</i> 🎁"),
     ".фейерверк": ("fire", "<i>для тебя</i> ✨"),
     ".деньрождения": ("cake", "<i>для тебя</i> ✨"),
     ".море": ("sea", "<i>для тебя</i> ✨"),
@@ -232,6 +233,11 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
                     "texts": [str(x)[:120] for x in d["texts"][:20]],
                     "sec": min(10.0, max(0.5, float(d["sec"]))), "until": int(d["until"]),
                     "html": str(d["html"])}
+            g = d.get("gift") or {}
+            data["gift"] = {"note": str(g.get("note", ""))[:1000], "link": str(g.get("link", ""))[:500]}
+            for k, kind in (("photo", "data:image/"), ("music", "data:audio/")):
+                v = str(g.get(k, ""))
+                data["gift"][k] = v if v.startswith(kind) and len(v) < 2_800_000 else ""
         except (KeyError, TypeError, ValueError):
             raise web.HTTPBadRequest(text="Проверьте поля")
         if len(data["html"]) > 100_000:
@@ -239,9 +245,10 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
         count = await query("SELECT COUNT(*) n FROM custom WHERE owner_id = ?", (u["user_id"],))
         if count[0]["n"] >= 30:
             raise web.HTTPBadRequest(text="Максимум 30 анимаций, удалите лишние")
+        code = secrets.token_urlsafe(6)
         await query("INSERT INTO custom VALUES (?, ?, ?)",
-                    (secrets.token_urlsafe(6), u["user_id"], json.dumps(data, ensure_ascii=False)))
-        return web.json_response({})
+                    (code, u["user_id"], json.dumps(data, ensure_ascii=False)))
+        return web.json_response({"id": code})
 
     async def custom_del(req):
         u = await auth(req)
@@ -261,6 +268,52 @@ def setup(app, *, token, db_path, ensure_user, check_maintenance, bot, admin_id)
         return res
 
     app.router.add_get("/app", page)
+    async def stats(req):
+        u = await auth(req)
+        r = await query("SELECT COUNT(*) total, COUNT(DISTINCT chat_id) chats, SUM(is_deleted) deleted, "
+                        "COUNT(edited_at) edited FROM messages WHERE owner_id = ?", (u["user_id"],))
+        return web.json_response(r[0])
+
+    async def rules(req):
+        u = await auth(req)
+        uid = u["user_id"]
+        if req.method == "POST":
+            d = await req.json()
+            if "del" in d:
+                await query("DELETE FROM autoreplies WHERE id = ? AND owner_id = ?", (d["del"], uid))
+            elif d.get("mode") in ("keyword", "exact", "any") and str(d.get("text", "")).strip():
+                await query("INSERT INTO autoreplies (owner_id, mode, keyword, response_text, is_active) VALUES (?, ?, ?, ?, 1)",
+                            (uid, d["mode"], str(d.get("keyword", ""))[:200], str(d["text"])[:2000]))
+                await query("UPDATE users SET autoreply_enabled = 1 WHERE user_id = ?", (uid,))
+            else:
+                raise web.HTTPBadRequest(text="Заполните ответ")
+        return web.json_response(await query("SELECT id, mode, keyword, response_text FROM autoreplies WHERE owner_id = ?", (uid,)))
+
+    async def donate(req):
+        await auth(req)
+        url = await bot().create_invoice_link(title="Монетка боту", description="Добровольная поддержка проекта",
+                                              payload="donate", currency="XTR", prices=[LabeledPrice(label="Монетка", amount=25)])
+        return web.json_response({"url": url})
+
+    async def support(req):
+        u = await auth(req)
+        text = str((await req.json()).get("text", "")).strip()[:2000]
+        if not text or not admin_id:
+            raise web.HTTPBadRequest(text="Напишите вопрос")
+        await bot().send_message(admin_id, f"#sup{u['user_id']} {u['full_name']}\n\n{text}\n\nОтветьте реплаем.", parse_mode=None)
+        return web.json_response({})
+
+    async def gift(req):
+        name = {"/gift": "gift.html", "/apex": "apex.html"}.get(req.path, "gift_addon.html")
+        return web.FileResponse(Path(__file__).with_name(name))
+
+    app.router.add_get("/api/stats", stats)
+    app.router.add_route("*", "/api/rules", rules)
+    app.router.add_post("/api/donate", donate)
+    app.router.add_post("/api/support", support)
+    app.router.add_get("/gift", gift)
+    app.router.add_get("/apex", gift)
+    app.router.add_get("/gift-addon", gift)
     extras.setup(app, auth, bot, admin_id, [*SCENES, *TEXT])
     app.router.add_get("/api/custom", custom_list)
     app.router.add_post("/api/custom", custom_save)

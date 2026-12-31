@@ -246,17 +246,8 @@ async def get_user_by_business_conn(conn_id: str) -> Optional[Dict[str, Any]]:
 
 # ==================== КЛАВИАТУРЫ ====================
 def main_menu_kb() -> InlineKeyboardMarkup:
-    mini = [[InlineKeyboardButton(text="✨ открыть приложение", web_app=WebAppInfo(url=f"{PUBLIC_URL}/app"))]] if PUBLIC_URL.startswith("https://") else []
-    return InlineKeyboardMarkup(
-        inline_keyboard=mini + [
-            [InlineKeyboardButton(text="📡 ловец сообщений", callback_data="menu:catcher")],
-            [InlineKeyboardButton(text="📁 архивчик", callback_data="menu:archive")],
-            [InlineKeyboardButton(text="🤖 автоответчик", callback_data="menu:autoreply")],
-            [InlineKeyboardButton(text="📸 одноразовые медиа", callback_data="menu:onetime")],
-            [InlineKeyboardButton(text="⚙️ настройки", callback_data="menu:settings")],
-            [InlineKeyboardButton(text="❓ чо как тут", callback_data="menu:help")],
-        ]
-    )
+    mini = [[InlineKeyboardButton(text="✨️открыть приложение", web_app=WebAppInfo(url=f"{PUBLIC_URL}/app"))]] if PUBLIC_URL.startswith("https://") else []
+    return InlineKeyboardMarkup(inline_keyboard=mini + [[InlineKeyboardButton(text="🤨что за бот?", callback_data="about")]])
 
 
 def back_to_menu_kb(extra_rows: Optional[List[List[InlineKeyboardButton]]] = None) -> InlineKeyboardMarkup:
@@ -444,6 +435,45 @@ async def send_main_menu(target: Message | CallbackQuery, edit: bool = False) ->
 
 
 # ==================== КОМАНДА /START ====================
+ABOUT = (
+    "👁 <b>Всевидящий</b> помогает с перепиской.\n\n"
+    "🗑 <b>Удалённое и изменённое.</b> Покажу, что собеседник стёр или переписал.\n\n"
+    "🤖 <b>Автоответчик.</b> Отвечу по вашим правилам или с помощью ИИ.\n\n"
+    "✨ <b>Анимации.</b> Подарки, торты и сцены прямо в чат: напишите <code>.подарок</code> или <code>.лавю</code>.\n\n"
+    "💬 <b>ИИ-помощник.</b> Подскажет, что ответить, и расскажет о ваших чатах.\n\n"
+    "<b>Как начать:</b> Настройки Telegram → Telegram для бизнеса → Чат-боты → добавьте этого бота.\n\n"
+    "🔒 Переписка сохраняется на сервере бота, а для ответов ИИ передаётся в OpenRouter."
+)
+
+
+@router.callback_query(F.data == "about")
+async def cb_about(call: CallbackQuery) -> None:
+    await call.message.answer(ABOUT, reply_markup=main_menu_kb())
+    await call.answer()
+
+
+@router.pre_checkout_query()
+async def pre_checkout(query) -> None:
+    await query.answer(ok=True)
+
+
+@router.message(F.successful_payment)
+async def paid(message: Message) -> None:
+    await message.answer("🪙 Монетка долетела, спасибо!")
+
+
+@router.message(Command("paysupport"))
+async def paysupport(message: Message) -> None:
+    await message.answer("По вопросам оплаты: приложение → Меню → Помощь.")
+
+
+@router.message(F.chat.id == ADMIN_ID, F.reply_to_message.text.startswith("#sup"))
+async def support_reply(message: Message) -> None:
+    uid = int(message.reply_to_message.text.split()[0][4:])
+    await message.copy_to(uid)
+    await message.answer("Ответ отправлен.")
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -1767,7 +1797,7 @@ async def main() -> None:
     await init_db()
 
     # Мини веб-сервер для Render (чтобы сервис не падал по таймауту порта)
-    app = web.Application()
+    app = web.Application(client_max_size=5 * 1024 * 1024)
     ok = lambda _: web.Response(text="ok")
     app.router.add_get("/", ok)
     app.router.add_get("/health", ok)

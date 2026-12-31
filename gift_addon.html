@@ -1,0 +1,11 @@
+<script>/* содержимое подарка */
+(()=>{const G=window.GIFT||{},box=document.getElementById('gift');let done=0;
+const mk=(t,css,p)=>{const e=document.createElement(t);e.style.cssText=css;Object.assign(e,p);return e};
+function tune(){const a=new AudioContext;[659,659,659,0,659,659,659,0,659,784,523,587,659].forEach((f,i)=>{if(!f)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.24;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.5)})}
+box.addEventListener('click',()=>{if(done++)return;G.music?new Audio(G.music).play():tune();setTimeout(()=>{
+ const c=mk('div','position:fixed;z-index:999;left:16px;right:16px;bottom:24px;max-height:70vh;overflow:auto;padding:20px;border-radius:24px;background:#fff8ec;color:#33200f;text-align:center;box-shadow:0 20px 60px #000a;font:italic 19px/1.5 Georgia,serif;transition:.8s cubic-bezier(.2,1.4,.4,1);transform:translateY(110%) rotate(-4deg)');
+ if(G.photo)c.append(mk('img','width:100%;border-radius:14px;margin-bottom:12px',{src:G.photo}));
+ c.append(mk('div','white-space:pre-wrap',{textContent:G.note||'Пусть в новом году сбудется то, чего ты ждёшь ✨'}));
+ if(/^https?:/.test(G.link))c.append(mk('a','display:block;margin-top:14px;padding:12px;border-radius:14px;background:#a8243a;color:#fff;text-decoration:none',{href:G.link,target:'_blank',rel:'noopener',textContent:'Открыть сюрприз'}));
+ const x=mk('button','margin-top:12px;border:0;background:none;color:#8a6a4a',{textContent:'свернуть'});x.onclick=()=>{c.remove();done=0};c.append(x);document.body.append(c);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>c.style.transform='none'))},1300)})})();</script>
